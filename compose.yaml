@@ -1,0 +1,29 @@
+name: bible-english
+services:
+  bible:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${BIBLE_BIND_IP:-127.0.0.1}:${BIBLE_PORT:-8088}:8080"
+    environment:
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"
+    depends_on:
+      bible:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
