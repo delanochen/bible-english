@@ -7,7 +7,12 @@ services:
       - "${BIBLE_BIND_IP:-127.0.0.1}:${BIBLE_PORT:-8088}:8080"
     environment:
       OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-}"
+      BIBLE_DB_PATH: /app/data/bible.sqlite3
+      BIBLE_SIGNUP_CODE: "${BIBLE_SIGNUP_CODE:-}"
+      BIBLE_COOKIE_SECURE: "${BIBLE_COOKIE_SECURE:-auto}"
       OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+    volumes:
+      - bible_data:/app/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
     read_only: true
@@ -27,3 +32,6 @@ services:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  bible_data:

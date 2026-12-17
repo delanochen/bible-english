@@ -1,5 +1,6 @@
-"""Static application + optional Ollama proxy. No user records stored server-side."""
-import json, os, re, threading, urllib.request, urllib.error
+"""Bible English service: public lessons, private accounts and optional Ollama."""
+import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac
+import accounts
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -23,46 +24,96 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         super().end_headers()
 
-    def send_json(self, value, status=200):
+    def send_json(self, value, status=200, cookie=None):
         raw = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
+        if cookie is not None: self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(raw)
 
+    def session_cookie(self, token="", age=0):
+        secure = os.getenv("BIBLE_COOKIE_SECURE","auto") == "true" or (
+            os.getenv("BIBLE_COOKIE_SECURE","auto") == "auto" and self.headers.get("X-Forwarded-Proto","").lower()=="https")
+        return f"bible_session={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict" + ("; Secure" if secure else "")
+
     def do_GET(self):
-        if urlsplit(self.path).path == "/api/config":
-            self.send_json({"ai": AI, "model": MODEL if AI else None})
-        elif urlsplit(self.path).path == "/health":
-            self.send_json({"ok": True})
-        elif urlsplit(self.path).path.startswith("/api/"):
-            self.send_json({"error": "Not found"}, 404)
-        else:
-            super().do_GET()
+        path=urlsplit(self.path).path
+        if path=="/api/config":
+            self.send_json({"ai":AI,"model":MODEL if AI else None,"signup":bool(accounts.SIGNUP)})
+        elif path=="/health":
+            with accounts.db() as c: c.execute("SELECT 1")
+            self.send_json({"ok":True})
+        elif path in ("/api/me","/api/progress","/api/history"):
+            with accounts.db() as c:
+                u=accounts.user(c,self.headers)
+                if path=="/api/me":
+                    return self.send_json({"user":u,"signup":bool(accounts.SIGNUP),"state":accounts.state(c,u["id"]) if u else None})
+                if not u: return self.send_json({"error":"请先登录"},401)
+                self.send_json(accounts.state(c,u["id"]) if path=="/api/progress" else accounts.history(c,u["id"]))
+        elif path.startswith("/api/"):
+            self.send_json({"error":"Not found"},404)
+        else: super().do_GET()
 
     def list_directory(self, path):
         self.send_error(404)
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/ask":
-            return self.send_json({"error": "接口不存在"}, 404)
-        if not AI:
-            return self.send_json({"error": "本地 Ollama 尚未配置"}, 503)
-        # No permissive CORS and no non-JSON submissions.
-        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
-            return self.send_json({"error": "请求格式错误"}, 415)
+        path=urlsplit(self.path).path
+        if not path.startswith("/api/"): return self.send_json({"error":"接口不存在"},404)
+        if self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":
+            return self.send_json({"error":"请求格式错误"},415)
+        origin=self.headers.get("Origin")
+        if self.headers.get("Sec-Fetch-Site")=="cross-site" or (origin and urlsplit(origin).netloc.lower()!=self.headers.get("Host","").lower()):
+            return self.send_json({"error":"拒绝跨站请求"},403)
         try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if size < 1 or size > 8192:
-                return self.send_json({"error": "问题过长"}, 413)
-            payload = json.loads(self.rfile.read(size))
-            question = payload.get("question")
-            verse = payload.get("verse")
-            if not isinstance(question, str) or not question.strip() or len(question) > 1500 or type(verse) is not int or not 1 <= verse <= 80:
-                raise ValueError()
-        except (ValueError, TypeError, AttributeError):
-            return self.send_json({"error": "缺少有效问题或经文节号"}, 400)
+            size=int(self.headers.get("Content-Length","0"))
+            if not 0<size<=262144: return self.send_json({"error":"请求大小不合法"},413)
+            payload=json.loads(self.rfile.read(size))
+            if not isinstance(payload,dict): raise ValueError()
+        except (ValueError,TypeError): return self.send_json({"error":"请求格式错误"},400)
+        if path in ("/api/login","/api/register"):
+            key=str(payload.get("username","")).lower()[:64]
+            # Rate-limit by user and peer (shared tunnel peer deliberately conservative).
+            peer=self.client_address[0]
+            if not accounts.allowed_attempt("user:"+key) or not accounts.allowed_attempt("peer:"+peer):
+                return self.send_json({"error":"尝试次数过多，请5分钟后重试"},429)
+            try:
+                with accounts.db() as c:
+                    u,token=accounts.auth(c,payload.get("username"),payload.get("password"),payload.get("code"),path=="/api/register")
+                    s=accounts.state(c,u["id"])
+                return self.send_json({"user":u,"state":s},cookie=self.session_cookie(token,accounts.SESSION_AGE))
+            except ValueError as e: return self.send_json({"error":str(e)},400)
+        with accounts.db() as c:
+            u=accounts.user(c,self.headers)
+        if not u: return self.send_json({"error":"请先登录"},401)
+        uid=u["id"]
+        if path=="/api/logout":
+            with accounts.db() as c:
+                c.execute("DELETE FROM sessions WHERE token=?",(accounts.digest(accounts.token_from(self.headers)),))
+            return self.send_json({"ok":True},cookie=self.session_cookie())
+        if path in ("/api/progress","/api/event","/api/clear-history","/api/delete-account","/api/export"):
+            try:
+                with accounts.db() as c:
+                    if path=="/api/progress": result=accounts.patch(c,uid,payload)
+                    elif path=="/api/event": accounts.event(c,uid,payload); result={"ok":True}
+                    elif path=="/api/clear-history": c.execute("DELETE FROM events WHERE user_id=?",(uid,)); result={"ok":True}
+                    elif path=="/api/delete-account":
+                        row=c.execute("SELECT salt,password FROM users WHERE id=?",(uid,)).fetchone()
+                        pw=payload.get("password")
+                        if not isinstance(pw,str) or len(pw)>128 or not hmac.compare_digest(accounts.hashpw(pw,row["salt"]),row["password"]): raise ValueError("密码错误")
+                        c.execute("DELETE FROM users WHERE id=?",(uid,)); result={"ok":True}
+                    else:
+                        rows=c.execute("SELECT kind,verse,item,details,seconds,created_at FROM events WHERE user_id=? ORDER BY id",(uid,)).fetchall()
+                        result={"version":2,"username":u["username"],"state":accounts.state(c,uid),"history":[dict(r) for r in rows]}
+                return self.send_json(result,cookie=self.session_cookie() if path=="/api/delete-account" else None)
+            except ValueError as e: return self.send_json({"error":str(e)},400)
+        if path!="/api/ask": return self.send_json({"error":"接口不存在"},404)
+        if not AI: return self.send_json({"error":"本地 Ollama 尚未配置"},503)
+        question,verse=payload.get("question"),payload.get("verse")
+        if not isinstance(question,str) or not question.strip() or len(question)>1500 or type(verse) is not int or not 1<=verse<=80:
+            return self.send_json({"error":"缺少有效问题或经文节号"},400)
         if not LOCK.acquire(blocking=False):
             return self.send_json({"error": "模型正在回答另一问题，请稍后重试"}, 429)
         try:
@@ -78,6 +129,7 @@ class Handler(SimpleHTTPRequestHandler):
             answer=result.get("message", {}).get("content", "").strip()
             if not answer:
                 raise ValueError("empty response")
+            with accounts.db() as c: accounts.event(c,uid,{"kind":"ask","verse":verse,"item":question,"details":answer[:16000]})
             self.send_json({"model": MODEL, "answer": answer})
         except (OSError, ValueError, urllib.error.URLError):
             self.send_json({"error":"无法从 Ollama 获得回答，请检查模型名称、服务地址和网络"}, 502)
@@ -85,4 +137,5 @@ class Handler(SimpleHTTPRequestHandler):
             LOCK.release()
 
 if __name__ == "__main__":
+    accounts.init()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

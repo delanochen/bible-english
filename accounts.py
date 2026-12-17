@@ -1,0 +1,132 @@
+"""SQLite account/session and learning history storage. No external dependencies."""
+import os, json, sqlite3, secrets, hashlib, hmac, time, re, threading
+from pathlib import Path
+from contextlib import contextmanager
+from http.cookies import SimpleCookie
+
+DB = Path(os.getenv('BIBLE_DB_PATH','data/bible.sqlite3'))
+SIGNUP = os.getenv('BIBLE_SIGNUP_CODE','')
+DEFAULT = {'unit':0,'verse':1,'done':[],'saved':[],'answers':{},'showCN':True,'speed':.85,'fontSize':24,'theme':'system'}
+SESSION_AGE = 30*86400
+LOCK=threading.Lock()
+ATTEMPTS={}
+
+def now(): return int(time.time())
+def digest(t): return hashlib.sha256(t.encode()).hexdigest()
+@contextmanager
+def db():
+    con=sqlite3.connect(DB,timeout=15)
+    con.row_factory=sqlite3.Row
+    con.execute('PRAGMA foreign_keys=ON')
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback(); raise
+    finally: con.close()
+
+def init():
+    DB.parent.mkdir(parents=True,exist_ok=True)
+    with db() as c:
+        c.execute('PRAGMA journal_mode=WAL')
+        c.executescript('''
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, password TEXT NOT NULL, created_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS progress(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, state TEXT NOT NULL, updated_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, verse INTEGER, item TEXT, details TEXT, seconds INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS events_user_date ON events(user_id,created_at DESC);
+        ''')
+        c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
+
+def hashpw(p,s): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),600000).hex()
+def auth(c,username,password,code=None,registration=False):
+    if not isinstance(username,str) or not isinstance(password,str): raise ValueError('请输入账号和密码')
+    username=username.strip().lower()
+    if not re.fullmatch(r'[a-z0-9_.@-]{3,64}',username) or not 8<=len(password)<=128: raise ValueError('账号需3–64位字母、数字或 . _ @ -；密码需8–128位')
+    if registration:
+        if not SIGNUP or not isinstance(code,str) or not hmac.compare_digest(code,SIGNUP): raise ValueError('注册邀请码无效或注册已关闭')
+        salt=secrets.token_hex(16)
+        try:
+            uid=c.execute('INSERT INTO users(username,salt,password,created_at) VALUES(?,?,?,?)',(username,salt,hashpw(password,salt),now())).lastrowid
+        except sqlite3.IntegrityError: raise ValueError('账号无法注册，请换一个账号或登录')
+        c.execute('INSERT INTO progress VALUES(?,?,?)',(uid,json.dumps(DEFAULT),now()))
+    else:
+        u=c.execute('SELECT * FROM users WHERE username=?',(username,)).fetchone()
+        salt=u['salt'] if u else '0'*32
+        derived=hashpw(password,salt)
+        if not u or not hmac.compare_digest(derived,u['password']): raise ValueError('账号或密码错误')
+        uid=u['id']
+    c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
+    token=secrets.token_urlsafe(32)
+    c.execute('INSERT INTO sessions VALUES(?,?,?)',(digest(token),uid,now()+SESSION_AGE))
+    return {'id':uid,'username':username},token
+
+def token_from(headers):
+    try:
+        cookies=SimpleCookie(headers.get('Cookie',''))
+        return cookies['bible_session'].value if 'bible_session' in cookies else ''
+    except Exception: return ''
+def user(c,headers):
+    token=token_from(headers)
+    if not token or len(token)>128: return None
+    u=c.execute('SELECT users.id,username FROM sessions JOIN users ON sessions.user_id=users.id WHERE token=? AND expires>?',(digest(token),now())).fetchone()
+    return dict(u) if u else None
+
+def allowed_attempt(key):
+    with LOCK:
+        t=now()
+        for k in list(ATTEMPTS):
+            if ATTEMPTS[k][0]<t-300: del ATTEMPTS[k]
+        start,count=ATTEMPTS.get(key,(t,0))
+        if count>=10: return False
+        ATTEMPTS[key]=(start,count+1)
+        return True
+
+def state(c,uid):
+    row=c.execute('SELECT state FROM progress WHERE user_id=?',(uid,)).fetchone()
+    return {**DEFAULT,**json.loads(row['state'])} if row else dict(DEFAULT)
+
+def patch(c,uid,p):
+    if not isinstance(p,dict): raise ValueError('进度格式错误')
+    c.execute('BEGIN IMMEDIATE')
+    s=state(c,uid)
+    for k in ('done','saved'):
+        current=set(s[k]); ops=p.get(k,{})
+        if not isinstance(ops,dict): raise ValueError('进度格式错误')
+        for operation in ('add','remove'):
+            entries=ops.get(operation,[])
+            if not isinstance(entries,list) or len(entries)>1000: raise ValueError('记录数量过多')
+            if k=='done': entries=[x for x in entries if type(x) is int and 1<=x<=80]
+            else: entries=[x.strip().lower() for x in entries if isinstance(x,str) and 0<len(x.strip())<=100]
+            if operation=='add': current.update(entries)
+            else: current.difference_update(entries)
+        if len(current)>5000: raise ValueError('生词数量超过限制')
+        s[k]=sorted(current)
+    answers=p.get('answers',{})
+    if not isinstance(answers,dict): raise ValueError('测试格式错误')
+    for k,v in answers.items():
+        if re.fullmatch(r'\d{1,2}',k) and 0<=int(k)<18:
+            if v is None: s['answers'].pop(k,None)
+            elif type(v) is int and 0<=v<=3: s['answers'][k]=v
+    for k,valid in {'unit':range(9),'verse':range(1,81),'speed':(.65,.85,1,1.15),'fontSize':(18,21,24,27,30),'theme':('system','light','dark')}.items():
+        if k in p and p[k] in valid: s[k]=p[k]
+    if type(p.get('showCN')) is bool: s['showCN']=p['showCN']
+    c.execute('INSERT INTO progress VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at',(uid,json.dumps(s,ensure_ascii=False),now()))
+    return s
+
+def event(c,uid,p):
+    if not isinstance(p,dict): raise ValueError('活动格式错误')
+    kind=p.get('kind'); verse=p.get('verse'); item=p.get('item',''); details=p.get('details',''); seconds=p.get('seconds',0)
+    if kind not in {'visit','word','quiz','review','ask','time'}: raise ValueError('未知活动')
+    if verse is not None and (type(verse) is not int or not 1<=verse<=80): raise ValueError('无效节号')
+    if not isinstance(item,str) or len(item)>1500 or not isinstance(details,str) or len(details)>16000: raise ValueError('活动内容过长')
+    if kind=='time': seconds=max(0,min(30,seconds)) if type(seconds) is int else 0
+    else: seconds=0
+    c.execute('INSERT INTO events(user_id,kind,verse,item,details,seconds,created_at) VALUES(?,?,?,?,?,?,?)',(uid,kind,verse,item,details,seconds,now()))
+
+def history(c,uid):
+    rows=c.execute("SELECT kind,verse,item,details,seconds,created_at FROM events WHERE user_id=? AND kind!='time' ORDER BY id DESC LIMIT 100",(uid,)).fetchall()
+    words=c.execute("SELECT item AS word,count(*) AS count FROM events WHERE user_id=? AND kind='word' GROUP BY item ORDER BY count DESC LIMIT 10",(uid,)).fetchall()
+    total=c.execute('SELECT COALESCE(sum(seconds),0) FROM events WHERE user_id=?',(uid,)).fetchone()[0]
+    dates=c.execute("SELECT DISTINCT date(created_at,'unixepoch') AS day FROM events WHERE user_id=? ORDER BY day DESC LIMIT 365",(uid,)).fetchall()
+    return {'recent':[dict(r) for r in rows],'words':[dict(r) for r in words],'totalSeconds':total,'activeDays':[r[0] for r in dates]}

@@ -1,8 +1,8 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY server.py .
+COPY server.py accounts.py .
 COPY site/ site/
-RUN useradd --system --uid 10001 bible
+RUN useradd --system --uid 10001 bible && mkdir -p /app/data && chown 10001:10001 /app/data
 USER 10001
 EXPOSE 8080
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

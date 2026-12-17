@@ -65,3 +65,51 @@ docker compose --profile tunnel up -d --build
 ```
 
 学习记录保存在浏览器的 localStorage，与 Docker 的重建无关。但清理浏览器数据、换域名或换设备会影响记录，请用网站的备份功能定期导出。关闭 Tunnel 可使用 docker compose --profile tunnel down。没有 Cloudflare 端实测前，不能视为域名已成功上线。
+
+## V1.1：个人账号、数据库与跨设备同步
+
+本版新增 SQLite 持久化数据卷 `bible-english_bible_data`（实际卷名由 Compose 项目名决定，以 docker volume ls 为准）、独立个人账号、注册邀请码、登录会话、浏览到的经文位置、查词和复习活动、测试记录、内置/本地 AI 问答历史、估算学习时长、全量 JSON 导出与历史清除/账号删除。已登录用户的学习状态通过字段增量同步保存在数据库。未登录时仍保留 V1.0 的浏览器记录，登录可选择合并。经文及词库继续以公版静态文件提供，不把个人数据加入 Git。
+
+升级流程（先备份 V1.0 浏览器记录）：
+
+```bash
+cd bible-english
+git pull
+# 编辑已有 .env，不要覆盖原有 TUNNEL_TOKEN
+nano .env
+# 新增 BIBLE_SIGNUP_CODE=你自己设定的强随机邀请码
+# 可用 openssl rand -hex 24 生成，仅在本地保存
+docker compose --profile tunnel up -d --build
+```
+
+打开网站 → 我的学习 → 注册，输入账号、密码及邀请码。注册所需邀请码仅管理员保管；注册完成后可将 BIBLE_SIGNUP_CODE 留空并重建 bible 容器，从而关闭新增注册，不影响既有登录。手机/iPad/电脑使用同一个账号即可同步。服务器端数据不要复制到公共 GitHub。登录后记录的是站内学习活动而不是系统/浏览器其他网页。有效学习时长按可见页面近期操作每30秒抽样估算，非精确计时。离线静态课程可阅读；登录状态的待提交更新只在当前页面保留，必须联网同步成功后再关闭。本地 AI 接口现在要求登录。
+
+### SQLite 备份
+
+在项目目录执行（SQLite 在线备份，不需要停止服务）：
+
+```bash
+docker compose exec -T bible python -c 'import sqlite3; s=sqlite3.connect("/app/data/bible.sqlite3"); t=sqlite3.connect("/app/data/backup.sqlite3"); s.backup(t); t.close(); s.close()'
+docker compose cp bible:/app/data/backup.sqlite3 ./bible-backup.sqlite3
+chmod 600 bible-backup.sqlite3
+docker compose exec -T bible rm /app/data/backup.sqlite3
+```
+
+不要执行 `docker compose down -v`（会删除数据库卷）；正常 `up -d --build` 不会删除卷。定期离线保存备份。
+
+### 自动注册 Cloudflare Tunnel（可选；代替手动步骤）
+
+在 Cloudflare Dashboard 的 API Tokens 创建短期、限定资源的 token：
+- Account → Cloudflare Tunnel → Edit（仅包含 prasinospower.com 所属账号）
+- Zone → Zone → Read（仅 prasinospower.com）
+- Zone → DNS → Edit（仅 prasinospower.com）
+
+随后在 Debian 的项目目录运行：
+
+```bash
+python3 register_tunnel.py
+docker compose --profile tunnel up -d --build
+docker compose --profile tunnel ps
+```
+
+脚本会提示安全输入 API token（不会显示或提交到 GitHub），查找/创建专用 bible Tunnel，设置 bible.prasinospower.com 对应的服务及 CNAME，并把运行 token 写进本地 .env。它拒绝覆盖冲突的 DNS 记录或不同的现有路由；如果部分操作成功，可修正报错后重试。成功后可撤销短期 API token（隧道运行 token 独立）。不要将 API token 或 tunnel token 发给别人。实际 Cloudflare 注册需要你的授权，脚本本身不表示注册已完成。

@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 *.log
 bible-english-progress.json
+
+data/
+*.sqlite3*
