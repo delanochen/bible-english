@@ -131,3 +131,7 @@ docker compose --profile tunnel ps
 运行 `python3 import_bible.py`（需要访问 eBible.org），再执行 Docker build。导入器将英文 WEB Updated 与简体中文新标点和合本的官方公版 VPL 数据生成 66 卷、1189 章的独立 JSON 文件；生成数据不提交 Git，源压缩包保存在 data/bible-source（也可使用 --source 指定本地缓存）。英文原文不改写，中文合并节与版本分节差异保持原编号；页内标注译本与授权。版本来源：https://ebible.org/bible/details.php?id=engwebu 和 https://ebible.org/bible/details.php?id=cmn-cu89s 。
 
 `/bible.html` 提供书卷/章节导航、点击发音、整章朗读、共享生词本、自动填空练习、章节完成标记与账号同步；原路加 1 精讲不改变。新章节只提供词库中已有词汇的基础释义，不冒充逐节语法精讲。真实 AI 接通 Ollama 后可以按当前章/节提问；未接通时明确提示不可用。通过 `index.json` 可检查来源文件 SHA256。
+
+## V1.4 路加福音全卷精讲
+
+路加福音第 2–24 章各新增 3 条预设精讲（共 69 条），与 WEB Updated 具体节号及原词组对应。包含音标、词性、上下文含义、近义词或用法辨析、语法拆解、双语日常例句、朗读、收藏和每章三道释义测试；保留第 1 章原精讲及其他书卷阅读功能。所有新增讲解为预设教学内容，不依赖 AI。AI 接口维持预留状态。
