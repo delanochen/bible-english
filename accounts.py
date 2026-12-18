@@ -36,6 +36,8 @@ def init():
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, verse INTEGER, item TEXT, details TEXT, seconds INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS events_user_date ON events(user_id,created_at DESC);
         ''')
+        import management
+        management.init(c)
         c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
 
 def hashpw(p,s): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),600000).hex()
@@ -44,22 +46,27 @@ def auth(c,username,password,code=None,registration=False):
     username=username.strip().lower()
     if not re.fullmatch(r'[a-z0-9_.@-]{3,64}',username) or not 8<=len(password)<=128: raise ValueError('账号需3–64位字母、数字或 . _ @ -；密码需8–128位')
     if registration:
-        if not SIGNUP or not isinstance(code,str) or not hmac.compare_digest(code,SIGNUP): raise ValueError('注册邀请码无效或注册已关闭')
+        import management
+        invite=management.consume(c,code)
         salt=secrets.token_hex(16)
+        status='pending' if invite['approval'] else 'active'
         try:
-            uid=c.execute('INSERT INTO users(username,salt,password,created_at) VALUES(?,?,?,?)',(username,salt,hashpw(password,salt),now())).lastrowid
+            uid=c.execute('INSERT INTO users(username,salt,password,created_at,status,group_id) VALUES(?,?,?,?,?,?)',(username,salt,hashpw(password,salt),now(),status,invite['group_id'])).lastrowid
         except sqlite3.IntegrityError: raise ValueError('账号无法注册，请换一个账号或登录')
         c.execute('INSERT INTO progress VALUES(?,?,?)',(uid,json.dumps(DEFAULT),now()))
+        if status=='pending':return {'id':uid,'username':username,'status':'pending'},None
     else:
         u=c.execute('SELECT * FROM users WHERE username=?',(username,)).fetchone()
         salt=u['salt'] if u else '0'*32
         derived=hashpw(password,salt)
         if not u or not hmac.compare_digest(derived,u['password']): raise ValueError('账号或密码错误')
+        if u['status']!='active': raise ValueError('账号等待审核' if u['status']=='pending' else '账号已停用')
         uid=u['id']
+    c.execute('UPDATE users SET last_login=? WHERE id=?',(now(),uid))
     c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
     token=secrets.token_urlsafe(32)
     c.execute('INSERT INTO sessions VALUES(?,?,?)',(digest(token),uid,now()+SESSION_AGE))
-    return {'id':uid,'username':username},token
+    return dict(c.execute('SELECT id,username,role,status,group_id,must_change FROM users WHERE id=?',(uid,)).fetchone()),token
 
 def token_from(headers):
     try:
@@ -69,16 +76,16 @@ def token_from(headers):
 def user(c,headers):
     token=token_from(headers)
     if not token or len(token)>128: return None
-    u=c.execute('SELECT users.id,username FROM sessions JOIN users ON sessions.user_id=users.id WHERE token=? AND expires>?',(digest(token),now())).fetchone()
+    u=c.execute("SELECT users.id,username,role,status,group_id,must_change FROM sessions JOIN users ON sessions.user_id=users.id WHERE token=? AND expires>? AND status='active'",(digest(token),now())).fetchone()
     return dict(u) if u else None
 
-def allowed_attempt(key):
+def allowed_attempt(key,limit=10):
     with LOCK:
         t=now()
         for k in list(ATTEMPTS):
             if ATTEMPTS[k][0]<t-300: del ATTEMPTS[k]
         start,count=ATTEMPTS.get(key,(t,0))
-        if count>=10: return False
+        if count>=limit: return False
         ATTEMPTS[key]=(start,count+1)
         return True
 

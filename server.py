@@ -1,6 +1,6 @@
 """Bible English service: public lessons, private accounts and optional Ollama."""
 import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac
-import accounts
+import accounts, management
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -41,16 +41,20 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
         if path=="/api/config":
-            self.send_json({"ai":AI,"model":MODEL if AI else None,"signup":bool(accounts.SIGNUP)})
+            with accounts.db() as c: self.send_json({"ai":AI,"model":MODEL if AI else None,"signup":management.signup(c),"version":"1.2.0"})
         elif path=="/health":
             with accounts.db() as c: c.execute("SELECT 1")
             self.send_json({"ok":True})
-        elif path in ("/api/me","/api/progress","/api/history"):
+        elif path in ("/api/me","/api/progress","/api/history","/api/admin"):
             with accounts.db() as c:
                 u=accounts.user(c,self.headers)
                 if path=="/api/me":
-                    return self.send_json({"user":u,"signup":bool(accounts.SIGNUP),"state":accounts.state(c,u["id"]) if u else None})
+                    return self.send_json({"user":u,"signup":management.signup(c),"announcement":management.setting(c,"announcement"),"state":accounts.state(c,u["id"]) if u and not u["must_change"] else None})
                 if not u: return self.send_json({"error":"请先登录"},401)
+                if u["must_change"]: return self.send_json({"error":"请先修改临时密码"},403)
+                if path=="/api/admin":
+                    if not management.admin(u): return self.send_json({"error":"无管理权限"},403)
+                    return self.send_json(management.dashboard(c,u))
                 self.send_json(accounts.state(c,u["id"]) if path=="/api/progress" else accounts.history(c,u["id"]))
         elif path.startswith("/api/"):
             self.send_json({"error":"Not found"},404)
@@ -77,12 +81,13 @@ class Handler(SimpleHTTPRequestHandler):
             key=str(payload.get("username","")).lower()[:64]
             # Rate-limit by user and peer (shared tunnel peer deliberately conservative).
             peer=self.client_address[0]
-            if not accounts.allowed_attempt("user:"+key) or not accounts.allowed_attempt("peer:"+peer):
+            if not accounts.allowed_attempt("user:"+key) or not accounts.allowed_attempt("peer:"+peer,100):
                 return self.send_json({"error":"尝试次数过多，请5分钟后重试"},429)
             try:
                 with accounts.db() as c:
                     u,token=accounts.auth(c,payload.get("username"),payload.get("password"),payload.get("code"),path=="/api/register")
-                    s=accounts.state(c,u["id"])
+                    s=accounts.state(c,u["id"]) if token and not u["must_change"] else None
+                if not token: return self.send_json({"pending":True,"message":"注册申请已提交，请等待管理员审核。"},202)
                 return self.send_json({"user":u,"state":s},cookie=self.session_cookie(token,accounts.SESSION_AGE))
             except ValueError as e: return self.send_json({"error":str(e)},400)
         with accounts.db() as c:
@@ -93,6 +98,31 @@ class Handler(SimpleHTTPRequestHandler):
             with accounts.db() as c:
                 c.execute("DELETE FROM sessions WHERE token=?",(accounts.digest(accounts.token_from(self.headers)),))
             return self.send_json({"ok":True},cookie=self.session_cookie())
+        if path=="/api/change-password":
+            old,new=payload.get("old"),payload.get("new")
+            if not isinstance(old,str) or not isinstance(new,str) or not 8<=len(new)<=128 or len(old)>128 or old==new:
+                return self.send_json({"error":"新密码需8–128位，且不同于旧密码"},400)
+            if not accounts.allowed_attempt("password:"+str(uid)): return self.send_json({"error":"尝试过多，请稍后重试"},429)
+            with accounts.db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                fresh=accounts.user(c,self.headers)
+                if not fresh: return self.send_json({"error":"请重新登录"},401)
+                row=c.execute("SELECT salt,password FROM users WHERE id=?",(uid,)).fetchone()
+                if not hmac.compare_digest(accounts.hashpw(old,row["salt"]),row["password"]): return self.send_json({"error":"当前密码错误"},400)
+                import secrets
+                salt=secrets.token_hex(16)
+                c.execute("UPDATE users SET salt=?,password=?,must_change=0 WHERE id=?",(salt,accounts.hashpw(new,salt),uid))
+                c.execute("DELETE FROM sessions WHERE user_id=? AND token!=?",(uid,accounts.digest(accounts.token_from(self.headers))))
+            return self.send_json({"ok":True})
+        if u["must_change"]: return self.send_json({"error":"请先修改临时密码"},403)
+        if path=="/api/admin":
+            if not management.admin(u): return self.send_json({"error":"无管理权限"},403)
+            try:
+                with accounts.db() as c:
+                    result=management.action(c,u,payload)
+                return self.send_json(result)
+            except PermissionError as e: return self.send_json({"error":str(e)},403)
+            except (ValueError,TypeError,sqlite3.IntegrityError) as e: return self.send_json({"error":str(e)},400)
         if path in ("/api/progress","/api/event","/api/clear-history","/api/delete-account","/api/export"):
             try:
                 with accounts.db() as c:
@@ -100,6 +130,7 @@ class Handler(SimpleHTTPRequestHandler):
                     elif path=="/api/event": accounts.event(c,uid,payload); result={"ok":True}
                     elif path=="/api/clear-history": c.execute("DELETE FROM events WHERE user_id=?",(uid,)); result={"ok":True}
                     elif path=="/api/delete-account":
+                        if u["role"]=="owner": raise ValueError("超级管理员账号不可自助删除")
                         row=c.execute("SELECT salt,password FROM users WHERE id=?",(uid,)).fetchone()
                         pw=payload.get("password")
                         if not isinstance(pw,str) or len(pw)>128 or not hmac.compare_digest(accounts.hashpw(pw,row["salt"]),row["password"]): raise ValueError("密码错误")
@@ -117,6 +148,8 @@ class Handler(SimpleHTTPRequestHandler):
         if not LOCK.acquire(blocking=False):
             return self.send_json({"error": "模型正在回答另一问题，请稍后重试"}, 429)
         try:
+            with accounts.db() as c:
+                if not management.reserve_ai(c,u): return self.send_json({"error":"今日 AI 问答额度已用完"},429)
             request = urllib.request.Request(
                 BASE + "/api/chat",
                 data=json.dumps({"model": MODEL, "stream": False,

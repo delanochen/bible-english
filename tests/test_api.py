@@ -53,4 +53,53 @@ class API(unittest.TestCase):
         self.assertIsNone(self.req('/api/me',cookie=a2)[1]['user'])
         self.assertEqual(self.req('/api/delete-account',{'password':'good-password-123'},a)[0],200)
         self.assertIsNone(self.req('/api/me',cookie=a)[1]['user'])
+    def test_management(self):
+        import sqlite3
+        register=lambda u,code:self.req('/api/register',{'username':u,'password':'good-password-123','code':code})
+        login=lambda u,p='good-password-123':self.req('/api/login',{'username':u,'password':p})
+        root=register('testowner','unit-test-code')
+        self.assertEqual(root[0],200)
+        cookie=root[2].split(';')[0]
+        self.assertEqual(self.req('/api/admin',cookie=cookie)[0],403)
+        with sqlite3.connect(self.tmp.name+'/test.sqlite3') as c:
+            c.execute("UPDATE users SET role='owner' WHERE username='testowner'")
+        admin=lambda p:self.req('/api/admin',p,cookie)
+        self.assertEqual(admin({'action':'create_group','name':'Study'} )[0],200)
+        d=self.req('/api/admin',cookie=cookie)[1]
+        gid=d['groups'][0]['id']
+        invite=admin({'action':'create_invite','label':'one','group_id':gid,'max_uses':1,'days':7,'approval':True})
+        self.assertEqual(invite[0],200,invite)
+        code=invite[1]['code']
+        self.assertEqual(register('member1',code)[0],202)
+        self.assertEqual(register('member2',code)[0],400)
+        self.assertEqual(login('member1')[0],400)
+        d=self.req('/api/admin',cookie=cookie)[1]
+        uid=next(u['id'] for u in d['users'] if u['username']=='member1')
+        self.assertNotIn(code,json.dumps(d))
+        self.assertEqual(admin({'action':'status','id':uid,'value':'active'})[0],200)
+        m=login('member1')[2].split(';')[0]
+        self.assertEqual(self.req('/api/admin',cookie=m)[0],403)
+        self.assertEqual(admin({'action':'role','id':uid,'value':'group_admin'})[0],200)
+        self.assertEqual(self.req('/api/admin',cookie=m)[0],200)
+        self.assertEqual(self.req('/api/admin',{'action':'create_group','name':'No'},m)[0],403)
+        self.assertEqual(self.req('/api/admin',{'action':'settings','daily_ai_limit':30},m)[0],403)
+        self.assertEqual(admin({'action':'status','id':uid,'value':'disabled'})[0],200)
+        self.assertEqual(self.req('/api/progress',cookie=m)[0],401)
+        self.assertEqual(admin({'action':'status','id':uid,'value':'active'})[0],200)
+        reset=admin({'action':'reset_password','id':uid})
+        self.assertEqual(reset[0],200)
+        pw=reset[1]['temporary_password']
+        self.assertEqual(login('member1')[0],400)
+        lr=login('member1',pw)
+        self.assertEqual(lr[0],200)
+        self.assertTrue(lr[1]['user']['must_change'])
+        m=lr[2].split(';')[0]
+        self.assertEqual(self.req('/api/progress',cookie=m)[0],403)
+        self.assertEqual(self.req('/api/change-password',{'old':pw,'new':'new-good-password'},m)[0],200)
+        self.assertEqual(self.req('/api/progress',cookie=m)[0],200)
+        self.assertEqual(self.req('/api/delete-account',{'password':'good-password-123'},cookie)[0],400)
+        legacy=next(i['id'] for i in d['invites'] if i['label']=='原通用邀请码')
+        self.assertEqual(admin({'action':'toggle_invite','id':legacy,'enabled':False})[0],200)
+        self.assertEqual(register('member3','unit-test-code')[0],400)
+        self.assertFalse(self.req('/api/config')[1]['signup'])
 if __name__=='__main__':unittest.main()
