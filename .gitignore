@@ -8,3 +8,4 @@ bible-english-progress.json
 
 data/
 *.sqlite3*
+site/library-data/

@@ -5,7 +5,8 @@ class API(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp=tempfile.TemporaryDirectory()
-        env={**os.environ,'BIBLE_DB_PATH':cls.tmp.name+'/test.sqlite3','BIBLE_SIGNUP_CODE':'unit-test-code','BIBLE_COOKIE_SECURE':'false','OLLAMA_BASE_URL':'','OLLAMA_MODEL':''}
+        library=Path(cls.tmp.name)/'library';library.mkdir();(library/'index.json').write_text(json.dumps({'books':[{'id':'LUK','chapters':24},{'id':'GEN','chapters':50}]}))
+        env={**os.environ,'BIBLE_LIBRARY_ROOT':str(library),'BIBLE_DB_PATH':cls.tmp.name+'/test.sqlite3','BIBLE_SIGNUP_CODE':'unit-test-code','BIBLE_COOKIE_SECURE':'false','OLLAMA_BASE_URL':'','OLLAMA_MODEL':''}
         cls.proc=subprocess.Popen([sys.executable,'server.py'],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for _ in range(80):
             try:
@@ -29,6 +30,12 @@ class API(unittest.TestCase):
             r=self.req('/api/register',{'username':username,'password':'good-password-123','code':'unit-test-code'})
             self.assertEqual(r[0],200,r);self.assertIn('HttpOnly',r[2]);return r[2].split(';')[0]
         a=register('alice');b=register('bob')
+        self.assertEqual(self.req('/api/library')[0],401)
+        self.assertEqual(self.req('/api/library',{'book':'LUK','chapter':25,'verse':'1'},a)[0],400)
+        self.assertEqual(self.req('/api/library',{'book':'LUK','chapter':2,'verse':'5','done':True},a)[0],200)
+        self.assertEqual(self.req('/api/library',{'book':'LUK','chapter':2,'verse':'6'},a)[1]['done'],['LUK:2'])
+        self.assertEqual(self.req('/api/library',cookie=b)[1]['done'],[])
+        self.assertEqual(self.req('/api/library',cookie=a)[1]['last']['verse'],'6')
         self.assertEqual(self.req('/api/progress')[0],401)
         self.assertEqual(self.req('/api/progress',{'saved':{'add':['lot']},'verse':9,'unit':1},a)[0],200)
         self.assertEqual(self.req('/api/event',{'kind':'word','verse':9,'item':'lot'},a)[0],200)

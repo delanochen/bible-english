@@ -125,3 +125,9 @@ docker compose --profile tunnel ps
 - AI 额度以 UTC 日期计数，发起模型请求即计入，模型未配置时仍显示预设课程讲解。
 
 升级前使用 SQLite online backup API 备份数据库；切勿执行 `docker compose down -v`。数据库备份应放在非公开目录且限制文件权限；恢复须停机并恢复数据库（包括清理旧 WAL/SHM），不提供网页一键恢复。
+
+## V1.3 整本圣经
+
+运行 `python3 import_bible.py`（需要访问 eBible.org），再执行 Docker build。导入器将英文 WEB Updated 与简体中文新标点和合本的官方公版 VPL 数据生成 66 卷、1189 章的独立 JSON 文件；生成数据不提交 Git，源压缩包保存在 data/bible-source（也可使用 --source 指定本地缓存）。英文原文不改写，中文合并节与版本分节差异保持原编号；页内标注译本与授权。版本来源：https://ebible.org/bible/details.php?id=engwebu 和 https://ebible.org/bible/details.php?id=cmn-cu89s 。
+
+`/bible.html` 提供书卷/章节导航、点击发音、整章朗读、共享生词本、自动填空练习、章节完成标记与账号同步；原路加 1 精讲不改变。新章节只提供词库中已有词汇的基础释义，不冒充逐节语法精讲。真实 AI 接通 Ollama 后可以按当前章/节提问；未接通时明确提示不可用。通过 `index.json` 可检查来源文件 SHA256。

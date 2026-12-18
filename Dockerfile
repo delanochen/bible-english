@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY server.py accounts.py management.py .
+COPY server.py accounts.py management.py reader.py .
 COPY site/ site/
 RUN useradd --system --uid 10001 bible && mkdir -p /app/data && chown 10001:10001 /app/data
 USER 10001
