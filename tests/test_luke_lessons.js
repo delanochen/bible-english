@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('ass
 const root=path.join(__dirname,'..','site'), nodes=new Map();
 function node(id){if(!nodes.has(id))nodes.set(id,{hidden:false,innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},replaceChildren(){this.innerHTML=''},querySelectorAll(){return []}});return nodes.get(id)}
 const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[]},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>new Promise(()=>{}),window:{},history:{replaceState(){}},console});
-for(const name of ['verses.js','lessons.js','vocab.js','luke-lessons.js','word-forms.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context);
+for(const name of ['verses.js','lessons.js','vocab.js','luke-lessons.js','context-lessons.js','phrase-focus.js','word-forms.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context);
 vm.runInContext(`
   globalThis.testNotes=LUKE_NOTES;
   globalThis.validate=(ch,v,term)=>{book='LUK';chapter=ch;active=String(v);rows=[{n:String(v),en:[{n:String(v),text:term}],cn:[]}];drawLesson();showWord(term,false);return {highlight:tokens(term,String(v)),card:$('word').innerHTML,overview:$('chapter-lesson').innerHTML};};
@@ -45,3 +45,19 @@ console.log('PASS: Matthew 1:18 word form visible, simple words not selectable.'
 vm.runInContext(`book='LUK';chapter=1;active='1';rows=[{n:'1',en:[{n:'1',text:'Since many have undertaken'}],cn:[]}];studyData={};drawLesson();globalThis.firstChapter=$('chapter-lesson').innerHTML;globalThis.firstGrammar=originalGrammar('1');`,context);
 assert(context.firstChapter.includes('80 节')&&context.firstGrammar.includes('现在完成时'));
 console.log('PASS: original Luke 1 grammar integrated into unified chapter.');
+vm.runInContext(`
+book='MAT';chapter=1;active='19';books=[{id:'MAT',zh:'马太福音',en:'Matthew',chapters:28,testament:'NT'}];
+rows=[{n:'19',en:[{n:'19',text:'Joseph, her husband, being a righteous man, and not willing to make her a public example, intended to put her away secretly.'}],cn:[]}];studyData={};
+globalThis.matNotes=CONTEXT_NOTES;globalThis.surfaces=tokens(rows[0].en[0].text,'19');
+openStudy('19');globalThis.matFocus=$('word').innerHTML;
+showWord('make her a public example',false);globalThis.matCard=$('word').innerHTML;
+book='GEN';active='1';rows=[{n:'1',en:[{n:'1',text:'Our work was in vain.'}],cn:[]}];showWord('in vain',false);globalThis.phraseCard=$('word').innerHTML;
+`,context);
+assert.equal(context.matNotes.length,40);
+assert.equal(new Set(context.matNotes.map(n=>n.verse)).size,25);
+assert(context.surfaces.includes('data-word="make her a public example"')&&context.surfaces.includes('data-word="put her away secretly"'));
+assert(context.matFocus.includes('本节重点精讲')&&context.matFocus.includes('make her a public example'));
+for(const label of ['字面拆解','上下文词义与翻译','现代英语怎么说','近义词','语法拆解','日常英语例句'])assert(context.matCard.includes(label),label);
+assert(context.matCard.includes('以警戒')&&context.matCard.includes('Cambridge'));
+assert(context.phraseCard.includes('通用用法，非经节专属审校')&&context.phraseCard.includes('徒劳'));
+console.log('PASS: Matthew 1 all 25 verses/40 cards, multi-phrase tokens, modern usage, and separate reusable phrase guidance.');

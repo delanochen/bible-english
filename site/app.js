@@ -2,9 +2,9 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normalize=s=>s.toLowerCase().replace(/’/g,"'");
-const byWord=new Map([...LUKE_NOTES,...VOCAB].map(v=>[normalize(v.word),v]));
+const byWord=new Map([...LUKE_NOTES,...CONTEXT_NOTES,...VOCAB].map(v=>[normalize(v.word),v]));
 const aliases={"undertake":"undertaken","fulfill":"fulfilled","fulfil":"fulfilled","eyewitness":"eyewitnesses","servant":"servants","deliver":"delivered","trace":"traced","commandment":"commandments","ordinance":"ordinances","appear":"appeared","marvel":"marveled","delay":"delayed","perceive":"perceived","greet":"greeted","leap":"leaped","magnify":"magnifies","generation":"generations","scatter":"scattered","exalt":"exalted","prophesy":"prophesied","redeem":"redeemed","conceived":"conceived","conceive":"conceive","his lot":"lot","blessing":"blessed","bless":"blessed","fear":"fear"};
-const getWord=w=>byWord.get(normalize(w))||byWord.get(aliases[normalize(w)])||(WordForms.get(w).length===1?byWord.get(WordForms.get(w)[0].root.base):undefined);
+const getWord=w=>byWord.get(normalize(w))||byWord.get(aliases[normalize(w)])||PhraseFocus.matches(w).filter(x=>normalize(x.actual)===normalize(w)).map(x=>({...x,word:x.actual,ipa:"",pos:x.form,detail:x.context+" "+x.modern+" "+x.contrast,collocation:x.word,rule:true}))[0]||(WordForms.get(w).length===1?byWord.get(WordForms.get(w)[0].root.base):undefined);
 const terms=[...new Set([...VOCAB.map(v=>v.word),...Object.keys(aliases)])].sort((a,b)=>b.length-a.length);
 const termPattern=new RegExp('\\b(?:'+terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+'|[A-Za-z]+(?:[’\'][A-Za-z]+)?)\\b','gi');
 const KEY='bible-english-v1';
