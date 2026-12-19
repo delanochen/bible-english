@@ -2,8 +2,8 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const root=path.join(__dirname,'..','site'), nodes=new Map();
 function node(id){if(!nodes.has(id))nodes.set(id,{hidden:false,innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},replaceChildren(){this.innerHTML=''},querySelectorAll(){return []}});return nodes.get(id)}
-const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[]},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>new Promise(()=>{}),window:{},console});
-for(const name of ['vocab.js','luke-lessons.js','word-forms.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context);
+const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[]},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>new Promise(()=>{}),window:{},history:{replaceState(){}},console});
+for(const name of ['verses.js','lessons.js','vocab.js','luke-lessons.js','word-forms.js','reading-position.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context);
 vm.runInContext(`
   globalThis.testNotes=LUKE_NOTES;
   globalThis.validate=(ch,v,term)=>{book='LUK';chapter=ch;active=String(v);rows=[{n:String(v),en:[{n:String(v),text:term}],cn:[]}];drawLesson();showWord(term,false);return {highlight:tokens(term,String(v)),card:$('word').innerHTML,overview:$('chapter-lesson').innerHTML};};
@@ -41,3 +41,7 @@ showWord('engaged',false);globalThis.morphCard=$('word').innerHTML;globalThis.si
 assert(context.morphCard.includes('engaged → engage')&&context.morphCard.includes('订婚'));
 assert(!context.simpleTokens.includes('data-word="and"')&&!context.simpleTokens.includes('data-word="of"')&&context.simpleTokens.includes('data-word="engaged"'));
 console.log('PASS: Matthew 1:18 word form visible, simple words not selectable.');
+
+vm.runInContext(`book='LUK';chapter=1;active='1';rows=[{n:'1',en:[{n:'1',text:'Since many have undertaken'}],cn:[]}];studyData={};drawLesson();globalThis.firstChapter=$('chapter-lesson').innerHTML;globalThis.firstGrammar=originalGrammar('1');`,context);
+assert(context.firstChapter.includes('80 节')&&context.firstGrammar.includes('现在完成时'));
+console.log('PASS: original Luke 1 grammar integrated into unified chapter.');

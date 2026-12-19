@@ -26,3 +26,8 @@ html[data-theme="dark"] .verse .en{color:var(--ink)}html[data-theme="dark"] .tok
 @media(max-width:640px){.top{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:6px}.top nav{position:fixed;bottom:0;left:0;right:0;background:var(--paper);border-top:1px solid var(--line);padding:7px 9px max(7px,env(safe-area-inset-bottom));box-shadow:0 -3px 15px #0001;z-index:4}.top nav button{padding:12px 2px;font-size:13px}.layout{padding-bottom:76px}.brand{min-height:36px}footer{padding-bottom:85px}.inspector{bottom:0;padding-bottom:max(20px,env(safe-area-inset-bottom))}.verse{scroll-margin-top:80px}.verse .en{font-size:var(--english-size)}.controls button,.tiny{min-height:36px}.metrics strong{font-size:20px}.settings-row{grid-template-columns:minmax(0,1fr) 135px}}
 
 .top nav a.nav{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-size:14px;padding:8px 5px;color:var(--ink);white-space:nowrap}@media(max-width:800px){.top nav a.nav{flex:1;font-size:13px}}
+/* The account pages are independent of any individual book. */
+.layout.account-layout{grid-template-columns:minmax(0,1fr) minmax(260px,330px);max-width:1150px;margin:auto}
+body[data-page="profile"] .account-layout{grid-template-columns:minmax(0,1fr);max-width:900px}
+body[data-page="profile"] #inspector:not(.open){display:none}
+@media(max-width:950px){.layout.account-layout{grid-template-columns:minmax(0,1fr)}}

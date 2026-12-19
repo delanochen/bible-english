@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>用户管理 · Bible English</title><link rel="stylesheet" href="/admin.css"></head><body>
 <header><a href="/">Bible English <small>每日圣经英语</small></a><a href="/">返回学习</a></header>
 <main><h1>用户管理</h1><p id="identity" class="muted">正在验证管理权限…</p><p id="notice" role="status"></p>
-<section id="access" hidden><p>请先使用已授权的管理员账号登录。</p><a href="/#profile">前往登录</a></section>
+<section id="access" hidden><p>请先使用已授权的管理员账号登录。</p><a href="/learning.html#profile">前往登录</a></section>
 <div id="dashboard" hidden>
 <div class="stats" id="stats"></div>
 <section><h2>邀请码</h2><form id="invite-form" class="form-grid"><label>名称<input name="label" required maxlength="80" placeholder="例如：教会查经小组"></label><label>所属小组<select name="group_id" id="invite-group"></select></label><label>使用次数（0 = 不限）<input name="max_uses" type="number" min="0" max="10000" value="1" required></label><label>有效天数（0 = 永久）<input name="days" type="number" min="0" max="365" value="7" required></label><label class="check"><input name="approval" type="checkbox" checked> 注册后需要审核</label><button type="submit">创建邀请码</button></form><div id="secret" hidden class="secret"><p id="secret-label"></p><input id="secret-value" readonly aria-label="新生成的凭证"><button id="copy-secret">复制</button><button id="close-secret" class="secondary">关闭</button><small>仅本次显示，请妥善保管并私下分享。</small></div><div class="table-wrap"><table><thead><tr><th>名称 / 小组</th><th>使用次数</th><th>到期</th><th>审核</th><th>状态</th><th>操作</th></tr></thead><tbody id="invites"></tbody></table></div></section>
