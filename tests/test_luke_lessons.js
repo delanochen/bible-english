@@ -19,3 +19,18 @@ for(let ch=2;ch<=24;ch++){
  }
 }
 console.log('PASS: 23 chapters, 153 notes, full verse coverage for Luke 2–3, phrase highlighting, lesson cards and chapter outlines.');
+// Test non-Luke generated study material, preserving curated precedence.
+vm.runInContext(`
+book='GEN';chapter=1;active='1';books=[{id:'GEN',zh:'创世记',en:'Genesis',chapters:50,testament:'OT'}];
+rows=[{n:'1',en:[{n:'1',text:'In the beginning, God created the heavens and the earth.'}],cn:[{n:'1',text:'起初，神创造天地。'}]}];
+studyRules={vocab:[{label:'in the beginning',form:'时间短语',meaning:'在起初',contrast:'at the beginning 指某事开始时。',example:'In the beginning, it was hard.',translation:'刚开始时很难。'}],grammar:[{label:'介词短语',cue:'辨认介词和其宾语。',example:'In the morning, she left.',translation:'早上她出发了。'}]};
+studyData={'1':{words:[[0,'In the beginning']],grammar:[[0,'In']],segments:['In the beginning,','God created the heavens and the earth.'],quiz:{prompt:'In the _____, God created the heavens and the earth.',answer:'beginning',options:['beginning','heavens','created']}}};
+drawLesson();
+globalThis.generatedSummary=$('chapter-lesson').innerHTML;
+openStudy('1');globalThis.generatedCard=$('word').innerHTML;
+showWord('In the beginning',false);globalThis.ruleCard=$('word').innerHTML;
+`,context);
+assert(context.generatedSummary.includes('1 / 1'));
+assert(context.generatedCard.includes('原文分组朗读')&&context.generatedCard.includes('语法观察')&&context.generatedCard.includes('起初，神创造天地'));
+assert(context.ruleCard.includes('规则词汇提示')&&context.ruleCard.includes('在起初'));
+console.log('PASS: full-Bible generated study panel and contextual rule lookup.');
