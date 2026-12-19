@@ -41,7 +41,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
         if path=="/api/config":
-            with accounts.db() as c: self.send_json({"ai":AI,"model":MODEL if AI else None,"signup":management.signup(c),"version":"1.9.0"})
+            with accounts.db() as c: self.send_json({"ai":AI,"model":MODEL if AI else None,"signup":management.signup(c),"version":"1.9.1"})
         elif path=="/health":
             with accounts.db() as c: c.execute("SELECT 1")
             self.send_json({"ok":True})
