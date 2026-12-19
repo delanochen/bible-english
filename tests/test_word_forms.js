@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'../site/word-forms.js'),'utf8')+';globalThis.w=WordForms;',ctx);
+const w=ctx.w;assert(w.rootCount>=399);
+for(const [form,base,type] of [['engaged','engage','过去分词'],['became','become','过去式'],['carrying','carry','现在分词／动名词形式'],['carried','carry','过去式'],['written','write','过去分词'],['enrolled','enroll','过去式'],['submitted','submit','过去式'],['died','die','过去式'],['dying','die','现在分词／动名词形式'],['was','be','过去式'],['taken','take','过去分词'],['worshipped','worship','过去式／过去分词']])assert(w.get(form).some(x=>x.root.base===base&&x.types.includes(type)),form);
+for(const f of ['and','of','the','a','an'])assert(w.isaBasic(f));
+for(const f of ['engaged','written','became'])assert(!w.isaBasic(f));
+assert.equal(w.get('hundred').length,0);assert.equal(w.get('enrollled').length,0);
+assert.equal(w.get('found').length,2);assert.equal(w.get('saw').length,2);
+assert(w.contextual('engaged','Mary was engaged to Joseph').message.includes('形容词'));
+assert(!w.contextual('engaged','They engaged in discussion.'));
+const card=w.render('engaged','Mary was engaged to Joseph',String,()=> '');
+assert(card.includes('engaged → engage')&&card.includes('订婚')&&card.includes('engaging'));
+console.log('PASS: '+w.rootCount+' verb roots, regular and irregular forms, ambiguity, contextual engaged and basic-word filtering.');
