@@ -1,5 +1,5 @@
 // Cache only public lesson assets; never cache authenticated APIs or personal data.
-const CACHE='bible-english-public-v1.4.0';
+const CACHE='bible-english-public-v1.5.0';
 const ASSETS=['/','/index.html','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/app.js','/account.js','/manifest.webmanifest','/mark.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('bible-english-public-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
