@@ -1,0 +1,11 @@
+const assert=require('assert'),vm=require('vm'),fs=require('fs'),path=require('path');
+let spoken=[],cancelled=0;
+const voices=[{name:'Basic',lang:'en-US',voiceURI:'basic'},{name:'Ava Premium',lang:'en-US',voiceURI:'premium'},{name:'Chinese',lang:'zh-CN',voiceURI:'zh'}];
+const engine={getVoices:()=>voices,speak:u=>spoken.push(u),cancel:()=>cancelled++};
+const ctx=vm.createContext({window:{speechSynthesis:engine},document:{addEventListener(){}},localStorage:{getItem:()=>null},SpeechSynthesisUtterance:function(t){this.text=t}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../site/voice.js'),'utf8')+'\nglobalThis.voice=BibleVoice;',ctx);
+ctx.voice.speak('Hello there. Good morning!');
+assert.equal(spoken.length,1);assert.equal(spoken[0].voice.voiceURI,'premium');assert.equal(spoken[0].rate,.95);
+spoken[0].onend();assert.equal(spoken.length,2);assert.equal(spoken[1].text,'Good morning!');
+ctx.voice.stop();spoken[1].onend();assert.equal(spoken.length,2);assert(cancelled>=2);
+console.log('PASS: enhanced English device voice selection, sentence queue and cancellation.');
