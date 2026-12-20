@@ -175,4 +175,19 @@ def history(c,uid):
     words=c.execute("SELECT item AS word,count(*) AS count FROM events WHERE user_id=? AND kind='word' GROUP BY item ORDER BY count DESC LIMIT 10",(uid,)).fetchall()
     total=c.execute('SELECT COALESCE(sum(seconds),0) FROM events WHERE user_id=?',(uid,)).fetchone()[0]
     dates=c.execute("SELECT DISTINCT date(created_at,'unixepoch') AS day FROM events WHERE user_id=? ORDER BY day DESC LIMIT 365",(uid,)).fetchall()
-    return {'recent':[dict(r) for r in rows],'words':[dict(r) for r in words],'totalSeconds':total,'activeDays':[r[0] for r in dates],'quizResults':quiz_history(c,uid)}
+    # Existing events and saved bookmarks provide observable reading coverage.
+    # Count each location once; opening a chapter is not completing it.
+    coverage=c.execute("""WITH locations AS (
+        SELECT book, chapter, verse_ref AS verse FROM events
+        WHERE user_id=? AND kind IN ('visit','word','review','ask') AND book IS NOT NULL AND verse_ref IS NOT NULL
+        UNION
+        SELECT 'LUK', 1, CAST(verse AS TEXT) FROM events
+        WHERE user_id=? AND kind IN ('visit','word','review','ask') AND book IS NULL AND verse IS NOT NULL
+        UNION
+        SELECT book, chapter, verse FROM reading WHERE user_id=?
+    ), normalized AS (
+        SELECT DISTINCT book, chapter, CASE WHEN instr(verse,'-')>0 THEN substr(verse,1,instr(verse,'-')-1) ELSE verse END AS verse
+        FROM locations
+    )
+    SELECT COUNT(*) AS verses, COUNT(DISTINCT book || ':' || chapter) AS chapters FROM normalized""",(uid,uid,uid)).fetchone()
+    return {'recent':[dict(r) for r in rows],'words':[dict(r) for r in words],'totalSeconds':total,'activeDays':[r[0] for r in dates],'quizResults':quiz_history(c,uid),'readingCoverage':dict(coverage)}

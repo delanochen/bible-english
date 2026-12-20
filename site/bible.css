@@ -91,3 +91,36 @@ footer{padding-bottom:85px}
 #word .phrase-parts{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0;font-size:15px}
 #word .phrase-parts .focus-subword{padding:3px 7px;border:1px solid var(--line);text-decoration:none}
 #word .phrase-back{display:block;font-size:13px;margin-bottom:7px}
+
+
+/* Compact mobile reader: directory on demand, no repeated progress or version copy. */
+#status.quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#chapter-picker{margin:0 0 10px}
+#section-title{margin:10px 0 6px}
+.reading-options{margin-top:8px;color:var(--accent);font-size:14px}
+.reading-options summary{cursor:pointer;font-weight:650}
+footer details summary{cursor:pointer}
+@media(max-width:650px){
+ header{padding:8px 12px;gap:3px}
+ header .brand{font-size:18px;line-height:1.2}
+ header .brand small{display:none}
+ header nav{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:2px}
+ header nav a,header nav button{padding:6px 8px;font-size:13px;white-space:nowrap;min-height:34px}
+ #catalog{display:none;scroll-margin-top:78px;padding:12px}
+ #catalog.directory-open{display:block}
+ #catalog .section-list{grid-template-columns:repeat(3,minmax(0,1fr));max-height:220px}
+ #catalog .chapter-section{padding:8px 5px;min-height:42px;text-align:center;align-content:center}
+ #catalog .chapter-section.curated{grid-column:span 3;text-align:left;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:8px}
+ #section-title{font-size:14px}
+ main{padding:8px 10px}
+ .intro{padding:12px}
+ .intro h1{font-size:23px}
+ #edition{display:none}
+ #sub{font-size:13px;color:var(--muted)}
+ .intro .controls{gap:5px;margin-top:8px}
+ .intro .controls button{padding:6px 8px;min-height:34px;font-size:13px}
+ .intro .controls label{font-size:13px}
+ .verse{scroll-margin-top:87px}
+ .chapter-end .bottom{justify-content:flex-start}
+ .chapter-end #next2{margin-left:auto}
+}

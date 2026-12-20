@@ -58,6 +58,10 @@ class API(unittest.TestCase):
         self.assertIsNone(self.req('/api/config')[1]['quota'])
         self.assertEqual(self.req('/api/config',cookie=a)[1]['quota']['remaining'],10)
         self.assertEqual(self.req('/api/event',{'kind':'visit','book':'GEN','chapter':3,'verse_ref':'15','item':'Genesis'},a)[0],200)
+        self.assertEqual(self.req('/api/event',{'kind':'visit','book':'GEN','chapter':3,'verse_ref':'15','item':'Genesis'},a)[0],200)
+        coverage=self.req('/api/history',cookie=a)[1]['readingCoverage']
+        self.assertEqual(coverage,{'chapters':3,'verses':3})
+        self.assertEqual(self.req('/api/history',cookie=b)[1]['readingCoverage'],{'chapters':0,'verses':0})
         h=self.req('/api/history',cookie=a)[1]['recent'][0]
         self.assertEqual((h['book'],h['chapter'],h['verse_ref'],h['verse']),('GEN',3,'15',None))
         self.assertEqual(self.req('/api/event',{'kind':'visit','book':'GEN','chapter':3,'verse_ref':'99'},a)[0],400)
@@ -71,6 +75,7 @@ class API(unittest.TestCase):
         self.assertEqual(self.req('/api/export',{},a)[1]['quizResults'][0]['correct'],8)
         self.assertEqual(self.req('/api/clear-history',{},a)[0],200)
         self.assertEqual(self.req('/api/history',cookie=a)[1]['recent'],[])
+        self.assertEqual(self.req('/api/history',cookie=a)[1]['readingCoverage'],{'chapters':1,'verses':1})
         self.assertEqual(self.req('/api/logout',{},a2)[0],200)
         self.assertIsNone(self.req('/api/me',cookie=a2)[1]['user'])
         self.assertEqual(self.req('/api/delete-account',{'password':'good-password-123'},a)[0],200)
