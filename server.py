@@ -220,7 +220,7 @@ class Handler(SimpleHTTPRequestHandler):
                         if not isinstance(pw,str) or len(pw)>128 or not hmac.compare_digest(accounts.hashpw(pw,row["salt"]),row["password"]): raise ValueError("密码错误")
                         c.execute("DELETE FROM users WHERE id=?",(uid,)); result={"ok":True}
                     else:
-                        rows=c.execute("SELECT kind,verse,item,details,seconds,created_at FROM events WHERE user_id=? ORDER BY id",(uid,)).fetchall()
+                        rows=c.execute("SELECT kind,verse,item,details,seconds,created_at,book,chapter,verse_ref FROM events WHERE user_id=? ORDER BY id",(uid,)).fetchall()
                         result={"version":2,"username":u["username"],"state":accounts.state(c,uid),"history":[dict(r) for r in rows],"library":reader.state(c,uid)}
                 return self.send_json(result,cookie=self.session_cookie() if path=="/api/delete-account" else None)
             except ValueError as e: return self.send_json({"error":str(e)},400)
@@ -259,7 +259,7 @@ class Handler(SimpleHTTPRequestHandler):
             answer=result.get("message", {}).get("content", "").strip()
             if not answer:
                 raise ValueError("empty response")
-            with accounts.db() as c: accounts.event(c,uid,{"kind":"ask","verse":event_verse,"item":question,"details":(ref+"\n"+answer)[:16000]})
+            with accounts.db() as c: accounts.event(c,uid,{"kind":"ask","verse":event_verse,"item":question,"details":(ref+"\n"+answer)[:16000],**({"book":book,"chapter":chapter,"verse_ref":str(verse)} if book is not None else {})})
             self.send_json({"model": MODEL, "answer": answer})
         except (OSError, ValueError, urllib.error.URLError):
             self.send_json({"error":"无法从 Ollama 获得回答，请检查模型名称、服务地址和网络"}, 502)

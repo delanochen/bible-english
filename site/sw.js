@@ -3,7 +3,7 @@ const CACHE='bible-english-public-v1.12.0';
 const LIBRARY='bible-english-library-v1',MAX_CHAPTERS=30;
 const BOOK_DATA=/^\/library-data\/[A-Z0-9]{3}\/\d{1,3}\.json$/;
 const META=new Set(['/library-data/index.json','/library-data/study-rules.json']);
-const ASSETS=['/','/index.html','/bible.html','/bible.css','/learning.html','/bible.js','/reading-position.js','/chapter-sections.js','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/context-lessons.js','/phrase-focus.js','/word-forms.js','/voice.js','/app.js','/account.js','/manifest.webmanifest','/mark.svg'];
+const ASSETS=['/','/index.html','/bible.html','/bible.css','/learning.html','/bible.js','/reading-position.js','/chapter-sections.js','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/context-lessons.js','/phrase-focus.js','/word-forms.js','/voice.js','/app.js','/account.js','/history-location.js','/manifest.webmanifest','/mark.svg'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  await (await caches.open(CACHE)).addAll(ASSETS);
  const c=await caches.open(LIBRARY);await Promise.all([...META].map(p=>c.add(p).catch(()=>{})));

@@ -36,6 +36,10 @@ def init():
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, verse INTEGER, item TEXT, details TEXT, seconds INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS events_user_date ON events(user_id,created_at DESC);
         ''')
+        # Additive migration: legacy verse-only rows remain intact.
+        columns={row[1] for row in c.execute("PRAGMA table_info(events)")}
+        for name,kind in (("book","TEXT"),("chapter","INTEGER"),("verse_ref","TEXT")):
+            if name not in columns:c.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
         import management
         management.init(c)
         c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
@@ -125,14 +129,25 @@ def event(c,uid,p):
     if not isinstance(p,dict): raise ValueError('活动格式错误')
     kind=p.get('kind'); verse=p.get('verse'); item=p.get('item',''); details=p.get('details',''); seconds=p.get('seconds',0)
     if kind not in {'visit','word','quiz','review','ask','time'}: raise ValueError('未知活动')
-    if verse is not None and (type(verse) is not int or not 1<=verse<=80): raise ValueError('无效节号')
+    book,chapter,verse_ref=p.get('book'),p.get('chapter'),p.get('verse_ref')
+    if any(x is not None for x in (book,chapter,verse_ref)):
+        import reader
+        if not reader.valid(book,chapter) or not isinstance(verse_ref,str) or not re.fullmatch(r'\d{1,3}(?:-\d{1,3})?',verse_ref):
+            raise ValueError('无效经文出处')
+        try:
+            data=json.loads((reader.ROOT/book/f'{chapter}.json').read_text())
+            found=any(str(v['n'])==verse_ref or str(v['n']).split('-')[0]==verse_ref for lang in ('en','cn') for v in data.get(lang,[]))
+        except (OSError,ValueError,KeyError):found=False
+        if not found:raise ValueError('该经文不存在')
+        verse=None # old column identifies only the legacy Luke 1 page
+    elif verse is not None and (type(verse) is not int or not 1<=verse<=80): raise ValueError('无效节号')
     if not isinstance(item,str) or len(item)>1500 or not isinstance(details,str) or len(details)>16000: raise ValueError('活动内容过长')
     if kind=='time': seconds=max(0,min(30,seconds)) if type(seconds) is int else 0
     else: seconds=0
-    c.execute('INSERT INTO events(user_id,kind,verse,item,details,seconds,created_at) VALUES(?,?,?,?,?,?,?)',(uid,kind,verse,item,details,seconds,now()))
+    c.execute('INSERT INTO events(user_id,kind,verse,item,details,seconds,created_at,book,chapter,verse_ref) VALUES(?,?,?,?,?,?,?,?,?,?)',(uid,kind,verse,item,details,seconds,now(),book,chapter,verse_ref))
 
 def history(c,uid):
-    rows=c.execute("SELECT kind,verse,item,details,seconds,created_at FROM events WHERE user_id=? AND kind!='time' ORDER BY id DESC LIMIT 100",(uid,)).fetchall()
+    rows=c.execute("SELECT kind,verse,item,details,seconds,created_at,book,chapter,verse_ref FROM events WHERE user_id=? AND kind!='time' ORDER BY id DESC LIMIT 100",(uid,)).fetchall()
     words=c.execute("SELECT item AS word,count(*) AS count FROM events WHERE user_id=? AND kind='word' GROUP BY item ORDER BY count DESC LIMIT 10",(uid,)).fetchall()
     total=c.execute('SELECT COALESCE(sum(seconds),0) FROM events WHERE user_id=?',(uid,)).fetchone()[0]
     dates=c.execute("SELECT DISTINCT date(created_at,'unixepoch') AS day FROM events WHERE user_id=? ORDER BY day DESC LIMIT 365",(uid,)).fetchall()
