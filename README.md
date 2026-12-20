@@ -192,3 +192,9 @@ python3 scripts/backup_sqlite.py --docker-volume bible-english_bible_data --outp
 使用 SQLite backup API、复制后完整性校验、原子写入和 0600 权限；只清理自动备份命名范围内超过保留期的文件。手动发布前备份用 `--prefix bible-before-release`，不会被自动清理。建议由 Debian systemd timer 每天运行；不要复制运行中 SQLite 文件替代在线备份。恢复前先停 Bible 服务、备份当前库、核验目标库并根据数据卷所有权恢复，严禁删除其他服务的数据。
 
 Cloudflared 固定为已核验的 2026.10.7 镜像及摘要；单独更新 Bible 服务使用 `docker compose up -d --build --no-deps bible`，不重建 tunnel 或 Invoice。
+
+### V1.12 统一精读、开放式练习与 AI 英语老师
+
+每节仅有一个精读入口，优先展示有针对性的讲解，规则辅助收起在下方。可选现代英语、语法、辨析、例句字段仅在有真实内容时显示。开放式练习先自主作答，再展示参考答案或由 AI 老师点评，不要求逐字一致。
+
+可选 DeepSeek 云端聊天接口，配置 `BIBLE_DEEPSEEK_BASE_URL`、`BIBLE_DEEPSEEK_MODEL`、`BIBLE_DEEPSEEK_API_KEY`（仅服务器 .env，不得提交 Git）。沿用现有登录、角色与每日 AI 额度，默认10次/日，支持3个并发。经文问答、情景对话及开放式测验可在当前页面多轮继续；最多传送近期8条对话消息及实际经文，不发送账号资料、发票数据或密钥内容（密钥只用于服务端 Authorization 请求头）。离线仍可学习和自评，不调用模型。AI 点评并非考试认证结果，需结合原文核实。

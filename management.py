@@ -138,6 +138,14 @@ def action(c,u,p):
         audit(c,u,op,uid);return {'ok':True}
     raise ValueError('未知管理操作')
 
+def ai_quota(c,u):
+    day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    r=c.execute('SELECT ai_limit FROM users WHERE id=?',(u['id'],)).fetchone()
+    maximum=r[0] if r and r[0] is not None else int(setting(c,'daily_ai_limit','10'))
+    row=c.execute('SELECT count FROM ai_usage WHERE user_id=? AND day=?',(u['id'],day)).fetchone()
+    used=row[0] if row else 0
+    return {"limit":maximum,"used":used,"remaining":max(0,maximum-used)}
+
 def reserve_ai(c,u):
     c.execute('BEGIN IMMEDIATE')
     day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()

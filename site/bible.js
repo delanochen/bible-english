@@ -83,9 +83,9 @@ function drawLesson(){const ns=lessonNotes();if(book==='LUK'&&chapter===1&&typeo
 function openLesson(v,scroll=false,term=''){const n=noteAt(v);if(term&&notesAt(v).some(x=>norm(x.word)===norm(term))){choose(String(v));showWord(term,false)}else if(n&&notesAt(v).length===1&&!phrasesAt(v).length){choose(String(v));showWord(n.word,false)}else openStudy(v);if(scroll)$('v'+v)?.scrollIntoView({block:'start',behavior:'smooth'})}
 function merge(d){const map=new Map();for(const lang of ['en','cn'])for(const r of d[lang]){let n=r.n.split('-')[0];let row=map.get(n)||{n,en:[],cn:[]};row[lang].push(r);map.set(n,row)}return [...map.values()].sort((a,b)=>Number(a.n)-Number(b.n))}
 function draw(){ $('verses').innerHTML=rows.map(r=>'<article class="verse '+(r.n===active?'selected':'')+'" id="v'+escape(r.n)+'" data-verse="'+escape(r.n)+'"><div class="versehead"><span>'+escape(info().en)+' '+chapter+':'+escape(r.n)+'</span><div class="verse-actions">'+(r.en.length?'<button class="study-btn'+(noteAt(r.n)||originalGrammar(r.n)?' lesson-btn':'')+'" data-study="'+escape(r.n)+'">精读</button>':'')+'<button data-speak="'+escape(r.n)+'">🔊 朗读</button></div></div>'+r.en.map(v=>'<p class="english">'+(v.n!==r.n?'<small>'+escape(v.n)+'</small> ':'')+tokens(v.text,r.n)+'</p>').join('')+( $('cn').checked?r.cn.map(v=>'<p class="chinese">'+(v.n!==r.n?'<small>'+escape(v.n)+'</small> ':'')+escape(v.text)+'</p>').join('')+(r.cn.length?'':'<p class="muted">本译本无独立对应节（可能合并于前节）。</p>'):'')+'</article>').join('')}
-async function load(b,c,v='1',scroll=true){const found=books.find(x=>x.id===b);if(!found||!Number.isInteger(c)||c<1||c>found.chapters)return;const id=++serial;restoring=true;clearTimeout(scrollTimer);note('正在加载经文…');try{const r=await fetch('/library-data/'+b+'/'+c+'.json');if(!r.ok)throw Error('章节文件不可用');const d=await r.json();if(id!==serial)return;book=b;chapter=c;active=String(v);studyData=d.study||{};rows=merge(d);if(!rows.some(x=>x.n===active))active=rows[0].n;$('title').textContent=info().zh+' 第 '+chapter+' 章';$('sub').textContent=info().en+' '+chapter;$('edition').textContent=info().testament==='OT'?'旧约 · 中英对照':'新约 · 中英对照';draw();drawLesson();catalog();renderSections();$('chapter-picker').open=false;persist();event('visit',info().zh+' '+chapter+':'+active);$('quizbox').replaceChildren();$('answer').textContent='';$('word').replaceChildren();$('pronounce').hidden=$('save').hidden=true;word='';$('ref').textContent=info().zh+' '+chapter+':'+active;note(offlineRead?'离线阅读 · 账号记录暂不修改':user?'账号已登录':'访客模式，登录后同步');readerReady=true;if(scroll)requestAnimationFrame(()=>{($('v'+active)||$('title')).scrollIntoView({block:'start'});setTimeout(()=>{if(id===serial)restoring=false},400)});else restoring=false}catch(e){if(id===serial){restoring=false;note('加载失败：'+e.message)}}}
+async function load(b,c,v='1',scroll=true){const found=books.find(x=>x.id===b);if(!found||!Number.isInteger(c)||c<1||c>found.chapters)return;const id=++serial;restoring=true;clearTimeout(scrollTimer);note('正在加载经文…');try{const r=await fetch('/library-data/'+b+'/'+c+'.json');if(!r.ok)throw Error('章节文件不可用');const d=await r.json();if(id!==serial)return;book=b;chapter=c;active=String(v);studyData=d.study||{};rows=merge(d);if(!rows.some(x=>x.n===active))active=rows[0].n;$('title').textContent=info().zh+' 第 '+chapter+' 章';$('sub').textContent=info().en+' '+chapter;$('edition').textContent=info().testament==='OT'?'旧约 · 中英对照':'新约 · 中英对照';draw();drawLesson();catalog();renderSections();$('chapter-picker').open=false;persist();event('visit',info().zh+' '+chapter+':'+active);$('quizbox').replaceChildren();$('answer').textContent='';$('word').replaceChildren();$('pronounce').hidden=$('save').hidden=true;word='';$('ref').textContent=info().zh+' '+chapter+':'+active;note(offlineRead?'离线阅读 · 账号记录暂不修改':user?'账号已登录':'访客模式，登录后同步');refreshTutor();readerReady=true;if(scroll)requestAnimationFrame(()=>{($('v'+active)||$('title')).scrollIntoView({block:'start'});setTimeout(()=>{if(id===serial)restoring=false},400)});else restoring=false}catch(e){if(id===serial){restoring=false;note('加载失败：'+e.message)}}}
 function move(n){const b=info();if(chapter+n>=1&&chapter+n<=b.chapters)return load(book,chapter+n);const next=books[books.indexOf(b)+n];if(next)load(next.id,n>0?1:next.chapters)}
-function choose(r){if(active!==r){$('quizbox').replaceChildren();$('quizbox').onclick=null}active=r;markSection();document.querySelectorAll('.verse').forEach(e=>e.classList.toggle('selected',e.dataset.verse===active));$('ref').textContent=info().zh+' '+chapter+':'+active;persist();}
+function choose(r){if(active!==r){$('quizbox').replaceChildren();$('quizbox').onclick=null}active=r;markSection();document.querySelectorAll('.verse').forEach(e=>e.classList.toggle('selected',e.dataset.verse===active));$('ref').textContent=info().zh+' '+chapter+':'+active;persist();refreshTutor();}
 function row(){return rows.find(r=>r.n===active)}
 function showWord(w,play=true){word=norm(w);const deep=notesAt(active).find(n=>norm(n.word)===word),phrase=phrasesAt(active).find(n=>norm(n.actual)===word);if(deep||phrase){showFocus(w,deep||phrase,play);return}const x=words.get(word);const ruleHit=studyWord(w)||(!x?baseRule(w):null);if(!deep&&ruleHit?.rule){showRuleWord(w,ruleHit,play);return}$('word').innerHTML='<strong>'+escape(w)+'</strong>'+morphology(w)+(x?'<p class="ipa">'+escape(x.ipa)+' · '+escape(x.pos)+'</p><div class="meaning">'+escape(x.meaning)+'</div>'+(deep?'<div class="lesson-tag">路加 '+chapter+':'+active+' · 预设精讲</div><h4>上下文词义</h4><p>'+escape(deep.context)+'</p><h4>近义词 / 用法辨析</h4><p>'+escape(deep.contrast)+'</p><h4>语法拆解</h4><p>'+escape(deep.grammar)+'</p>':'<h4>词汇库释义</h4><p>'+escape(x.detail||'')+'</p><p class="muted">来自已有词汇库，并非当前经文的专属讲解。</p>')+'<div class="example"><h4>日常英语例句</h4><p>'+escape(x.example)+'</p><p class="muted">'+escape(x.translation)+'</p><button data-example="'+escape(x.example)+'">🔊 朗读例句</button></div>':'<p class="muted">'+(WordForms.get(w).length?'已识别词形，更多词义可查原形词典。':'此词尚无内置精讲。可发音、收藏，或查询词典。')+'</p><a target="_blank" rel="noopener" href="https://dictionary.cambridge.org/dictionary/english/'+encodeURIComponent(WordForms.get(w).length===1?WordForms.get(w)[0].root.base:w)+'">Cambridge Dictionary</a>');$('pronounce').hidden=$('save').hidden=false;$('save').textContent=saved.includes(word)?'✓ 已收藏':'收藏单词';$('panel').classList.add('open');if(play)speak(w);event('word',word)}
 $('chapter-lesson').onclick=e=>{if(e.target.id==='study-chapter-quiz'){runChapterStudyQuiz();return}if(e.target.id==='study-first'){if(studyAt(active).length)openStudy(active);else{const r=rows.find(x=>studyAt(x).length);if(r)openStudy(r.n)}return}if(e.target.id==='start-lesson-quiz'){$('panel').classList.add('open');$('lesson-quiz').click();$('quizbox').scrollIntoView({block:'nearest'});return}const b=e.target.closest('[data-lesson]');if(b)openLesson(Number(b.dataset.lesson),true,b.dataset.focusWord||'')};
@@ -97,11 +97,92 @@ $('pronounce').onclick=()=>speak(word);$('save').onclick=async()=>{if(offlineRea
 function originalQuiz(){if(typeof QUIZZES==='undefined')return;const qs=QUIZZES.map((q,i)=>({q,i})),answers={...(legacyState?.answers||{})};let pos=0;const complete=quizAttempt('legacy',qs.length);function next(){if(pos>=qs.length){const correct=qs.filter(({q,i})=>answers[i]===q[3]).length;complete(correct);$('quizbox').innerHTML='<p>本章精讲测试：'+correct+' / '+qs.length+' 正确</p>';return}const {q,i}=qs[pos];$('quizbox').innerHTML='<p>第 '+(pos+1)+' / '+qs.length+' 题 · 1:'+q[0]+'</p><h4>'+escape(q[1])+'</h4>'+q[2].map((x,j)=>'<button data-old-choice="'+j+'">'+escape(x)+'</button>').join('')+'<div id="feedback"></div>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-old-choice]');if(!b)return;const answer=Number(b.dataset.oldChoice);answers[i]=answer;if(user)request('progress',{answers:{[i]:answer}}).catch(e=>note(e.message));else{try{const old=JSON.parse(localStorage.getItem('bible-english-v1')||'{}');old.answers={...old.answers,[i]:answer};localStorage.setItem('bible-english-v1',JSON.stringify(old))}catch{}}if(legacyState)legacyState.answers=answers;$('quizbox').querySelectorAll('button').forEach(b=>b.disabled=true);$('feedback').innerHTML='<p>'+(answer===q[3]?'正确！':'正确答案：'+escape(q[2][q[3]]))+'</p><p>'+escape(q[4])+'</p><button id="old-quiz-next">下一题</button>';$('old-quiz-next').onclick=()=>{pos++;next()};event('quiz','LUK 1:'+q[0],answer===q[3]?'正确':'错误',q[0])}}next()}
 $('lesson-quiz').onclick=()=>{if(originalGrammar('1')){originalQuiz();return}const pool=quizPool(),ns=shuffle(pool).slice(0,10);if(!ns.length)return;let i=0,correct=0;const complete=quizAttempt('lesson',ns.length);function next(){if(i>=ns.length){complete(correct);$('quizbox').innerHTML='<div class="meaning">本章测试：'+correct+' / '+ns.length+' 正确</div><p>可以回到重点经文复习，再重新测试。</p>';return}const n=ns[i],options=shuffle([n.meaning,...shuffle([...new Set(pool.map(x=>x.meaning))].filter(m=>m!==n.meaning)).slice(0,3)]);$('quizbox').innerHTML='<p>第 '+(i+1)+' / '+ns.length+' 题 · '+escape(info()?.en||book)+' '+chapter+':'+n.verse+'</p><h4>'+escape(n.word)+'</h4><p>在该节经文中是什么意思？</p>'+options.map(x=>'<button data-meaning="'+escape(x)+'">'+escape(x)+'</button>').join('')+'<div id="feedback" role="status"></div>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-meaning]');if(!b)return;const ok=b.dataset.meaning===n.meaning;if(ok)correct++;$('quizbox').querySelectorAll('button').forEach(x=>x.disabled=true);$('feedback').innerHTML='<p>'+ (ok?'正确！':'正确答案：'+escape(n.meaning))+'</p><p>'+escape(n.context)+'</p><button id="next-question">'+(i+1===ns.length?'查看结果':'下一题')+'</button>';event('quiz',(info()?.en||book)+' '+chapter+':'+n.verse+' · '+n.word,ok?'正确':'错误',n.verse);$('next-question').onclick=()=>{i++;next()}}}next()};
 $('quiz').onclick=()=>{const text=row()?.en.map(v=>v.text).join(' ')||'',q=makeQuickQuiz(text,rows,notesAt(active));if(!q){$('quizbox').textContent='本节暂无合适的实词或词组填空题。';return}const complete=quizAttempt('cloze',1);$('quizbox').innerHTML='<p>'+escape(q.prompt)+'</p>'+q.options.map(w=>'<button data-option="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<p id="feedback"></p>';$('quizbox').onclick=e=>{if(!e.target.dataset.option)return;const ok=e.target.dataset.option===q.answer;$('feedback').textContent=ok?'回答正确！':'正确答案：'+q.answer;event('quiz',info().zh+' '+chapter+':'+active,ok?'正确':'错误');$('quizbox').querySelectorAll('button').forEach(b=>b.disabled=true);complete(ok?1:0)}};
-$('askform').onsubmit=async e=>{e.preventDefault();const question=$('question').value.trim();if(!question)return;const btn=e.target.querySelector('button');btn.disabled=true;$('answer').textContent='正在等待 AI…';try{const d=await request('ask',{book,chapter,verse:Number(active),question});$('answer').textContent=d.answer}catch(err){$('answer').textContent=err.message}finally{btn.disabled=false}};
-function openCurrentQuiz(){if(!readerReady)return;$('panel').classList.add('open');if(!$('lesson-quiz').hidden)$('lesson-quiz').click();else if(Object.keys(studyData).length)runChapterStudyQuiz();else $('quiz').click();$('quizbox').scrollIntoView?.({block:'nearest'})}
+// Per-verse, per-mode tutoring: conversation stays in this page session.
+// Only bounded recent pairs are transmitted, never usernames or account records.
+const TUTOR_MODES={explain:{label:'经文问答',hint:'问词义、语法、词形或翻译，可继续追问。',starter:'请用中文精讲本节最值得学习的英语表达，并举一个生活例句。'},dialogue:{label:'情景对话',hint:'练习真实工作和生活场景。一轮一问，用英语回答，老师会纠正并继续对话。',starter:'请开始一段结合本节英文表达的情景对话，一次只问一个问题。'},quiz:{label:'进阶测验',hint:'挑战辨析、改写、翻译、语法和情景运用。先自己回答，再由老师解析。',starter:'请结合本节经文出一道中等偏难的开放式英语题，等我回答，不要先公布答案。'}};
+let tutorMode='explain',tutorQuota=null,tutorBusy=false,tutorError='',practiceCursor=0,practiceKey='';
+const tutorThreads=new Map();
+function tutorKey(){return book+':'+chapter+':'+active+':'+tutorMode}
+function tutorThread(key=tutorKey()){
+ if(!tutorThreads.has(key)){if(tutorThreads.size>=12)tutorThreads.delete(tutorThreads.keys().next().value);tutorThreads.set(key,[])}
+ return tutorThreads.get(key)
+}
+function tutorHistory(messages){let recent=messages.slice(-8).map(m=>({role:m.role,content:m.content.slice(0,m.role==='user'?1500:6000)}));while(recent.reduce((n,m)=>n+m.content.length,0)>18000)recent=recent.slice(2);return recent}
+function renderTutor(){
+ const mode=TUTOR_MODES[tutorMode],thread=tutorThreads.get(tutorKey())||[];
+ $('tutor-mode').value=tutorMode;
+ $('tutor-context').textContent=(info()?.zh||book)+' '+chapter+':'+active+' · '+mode.label;
+ $('tutor-mode-hint').textContent=mode.hint;
+ $('tutor-quota').textContent=tutorQuota?'今日剩余 '+tutorQuota.remaining+' / '+tutorQuota.limit+' 次（UTC 每日重置）':'';
+ $('tutor-messages').innerHTML=thread.map(m=>'<div class="tutor-message '+m.role+'"><small>'+(m.role==='user'?'你':'英语老师')+'</small><div>'+escape(m.content)+'</div></div>').join('');
+ $('tutor-start').hidden=!ai||thread.length>0;
+ $('tutor-start').textContent=tutorMode==='dialogue'?'开始情景对话':tutorMode==='quiz'?'开始进阶测验':'请老师精讲';
+ $('tutor-reset').hidden=!ai||thread.length===0;
+ $('tutor-send').disabled=tutorBusy;$('tutor-reset').disabled=tutorBusy;$('tutor-start').disabled=tutorBusy;
+ $('question').placeholder=tutorMode==='explain'?'输入你对经文英语的疑问…':'输入你的英文回答，也可以用中文请求提示…';
+ $('answer').textContent=tutorBusy?'英语老师正在思考…':tutorError;
+}
+function setTutorMode(mode){if(!Object.prototype.hasOwnProperty.call(TUTOR_MODES,mode))return;tutorMode=mode;tutorError='';$('question').value='';renderTutor()}
+let tutorLocation='';
+function refreshTutor(){const k=tutorKey();if(k!==tutorLocation){tutorLocation=k;tutorError='';$('question').value=''}renderTutor()}
+function gotoTutor(mode){if(mode)setTutorMode(mode);$('panel').classList.add('open');$('tutor-section').scrollIntoView?.({block:'start'});if(ai)$('question').focus?.()}
+async function submitTutor(question){
+ question=String(question||'').trim();if(!ai){gotoTutor();return}if(tutorBusy||!question||question.length>1500)return;
+ if(tutorQuota&&tutorQuota.remaining<=0){tutorError='今日 AI 问答额度已用完，请明天再来。管理员可调整限额。';renderTutor();return}
+ const key=tutorKey(),thread=tutorThread(key),context={book,chapter,verse:Number(active),mode:tutorMode,history:tutorHistory(thread),question};
+ tutorBusy=true;tutorError='';thread.push({role:'user',content:question});$('question').value='';renderTutor();
+ try{
+  const d=await request('ask',context);
+  thread.push({role:'assistant',content:d.answer});if(thread.length>24)thread.splice(0,thread.length-24);
+  if(d.quota)tutorQuota=d.quota;
+ }catch(err){
+  if(thread.at(-1)?.role==='user')thread.pop();
+  tutorError=err.message||'暂时无法连接英语老师。';
+  if(key===tutorKey())$('question').value=question;
+  try{const d=await request('config');if(d.quota)tutorQuota=d.quota}catch{}
+ }finally{tutorBusy=false;renderTutor();if(key===tutorKey())$('tutor-messages').scrollTo?.({top:$('tutor-messages').scrollHeight,behavior:'smooth'})}
+}
+$('tutor-mode').onchange=e=>setTutorMode(e.target.value);
+$('tutor-start').onclick=()=>submitTutor(TUTOR_MODES[tutorMode].starter);
+$('tutor-reset').onclick=()=>{if(tutorBusy)return;tutorThreads.delete(tutorKey());$('question').value='';tutorError='';renderTutor()};
+$('open-dialogue').onclick=()=>gotoTutor('dialogue');
+$('open-ai-quiz').onclick=()=>gotoTutor('quiz');
+$('askform').onsubmit=e=>{e.preventDefault();submitTutor($('question').value)};
+function makePractice(r,ns,index){
+ if(!r||!r.en?.length)return null;
+ const text=r.en.map(x=>x.text).join(' '),cn=r.cn.map(x=>x.text).join(' / '),questions=[];
+ for(const n of ns){
+  if(n.example&&n.translation)questions.push({kind:'情景翻译',question:'请用本节表达或自然替代说法，将以下句子译成英文：\n'+n.translation,answer:n.example,explanation:n.modern||n.contrast||n.context,target:n.word});
+  if(n.grammar)questions.push({kind:'语法分析',question:'请用自己的话解释「'+n.word+'」在本节的词形、句法结构及作用。',answer:n.grammar,explanation:n.context,target:n.word});
+  if(n.context)questions.push({kind:'用法辨析',question:'请解释「'+n.word+'」在经文中的意思，再写一句自然的英文日常例句。',answer:[n.meaning,n.example,n.translation].filter(Boolean).join('\n'),explanation:[n.contrast,n.modern].filter(Boolean).join(' ')||n.context,target:n.word});
+ }
+ if(questions.length)return questions[index%questions.length];
+ if(cn&&index%2===0)return {kind:'整句翻译',question:'先不看原文，把这节中文译成英文：\n'+cn,answer:text,explanation:'WEB Updated 原文是参考之一，意思和语法正确的其他译法也可以。',target:''};
+ return {kind:'句式改写',question:'试着用现代自然英语改写当前英文经文（保留原义），并解释一处你认为重要的语法或搭配。',answer:text,explanation:'以上仅为原文参照，不是唯一改写答案。可请 AI 老师逐句点评。',target:''};
+}
+function runAdvancedPractice(next=false){
+ const k=book+':'+chapter+':'+active;
+ if(k!==practiceKey){practiceKey=k;practiceCursor=0}else if(next)practiceCursor++;
+ const q=makePractice(row(),notesAt(active),practiceCursor);if(!q){$('quizbox').textContent='请先选择含英文的经文。';return}
+ $('quizbox').onclick=null;
+ $('quizbox').innerHTML='<div class="practice-card"><small>'+escape(q.kind)+' · '+escape((info()?.zh||book)+' '+chapter+':'+active)+'</small><h4>'+escape(q.question)+'</h4><label for="advanced-reply">你的答案</label><textarea id="advanced-reply" maxlength="900" rows="4" placeholder="先用自己的话回答…"></textarea><button id="advanced-reveal">查看参考答案并自评</button>'+(ai?'<button id="advanced-ai">请 AI 老师点评</button>':'')+'<div id="advanced-result" role="status"></div><button class="secondary" id="advanced-next">换一道进阶题</button></div>';
+ $('advanced-reveal').onclick=()=>{
+  const a=$('advanced-reply').value.trim();if(!a){$('advanced-result').textContent='先尝试写出自己的答案，再查看解析。';return}
+  $('advanced-result').innerHTML='<div class="practice-answer"><strong>参考答案（不要求逐字一致）</strong><p>'+escape(q.answer)+'</p><p>'+escape(q.explanation)+'</p></div>';
+  event('quiz',(info()?.zh||book)+' '+chapter+':'+active,'完成开放式练习（自评）');
+ };
+ if(ai)$('advanced-ai').onclick=()=>{const a=$('advanced-reply').value.trim();if(!a){$('advanced-result').textContent='请先输入你的答案。';return}
+  const msg=('请点评我的开放式英语练习。题目：'+q.question+'\n我的答案：'+a).slice(0,1500);gotoTutor('quiz');submitTutor(msg)
+ };
+ $('advanced-next').onclick=()=>runAdvancedPractice(true);
+ $('panel').classList.add('open');$('quizbox').scrollIntoView?.({block:'nearest'});
+}
+$('advanced-quiz').onclick=()=>runAdvancedPractice();
+
+function openCurrentQuiz(){if(!readerReady)return;runAdvancedPractice()}
 $('nav-quiz').onclick=openCurrentQuiz;
 function currentViewportVerse(){const vh=window.innerHeight,top=(document.querySelector('header')?.getBoundingClientRect().bottom||65)+10;const cards=[...document.querySelectorAll('.verse')];const first=cards.find(c=>{const r=c.getBoundingClientRect();return r.bottom>top&&r.top<Math.max(top+20,vh*.55)});return first?.dataset.verse}
-function trackScroll(){if(!readerReady||restoring||document.hidden)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{if(restoring)return;const v=currentViewportVerse();if(v&&v!==active){active=v;markSection();document.querySelectorAll('.verse').forEach(e=>e.classList.toggle('selected',e.dataset.verse===active));$('ref').textContent=info().zh+' '+chapter+':'+active;persist();const k=book+':'+chapter+':'+active;if(k!==lastScrollEvent){lastScrollEvent=k;event('visit',info().zh+' '+chapter+':'+active)}}},400)}
+function trackScroll(){if(!readerReady||restoring||document.hidden)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{if(restoring)return;const v=currentViewportVerse();if(v&&v!==active){active=v;markSection();document.querySelectorAll('.verse').forEach(e=>e.classList.toggle('selected',e.dataset.verse===active));$('ref').textContent=info().zh+' '+chapter+':'+active;persist();refreshTutor();const k=book+':'+chapter+':'+active;if(k!==lastScrollEvent){lastScrollEvent=k;event('visit',info().zh+' '+chapter+':'+active)}}},400)}
 if(typeof window.addEventListener==='function'){window.addEventListener('scroll',trackScroll,{passive:true});window.addEventListener('hashchange',()=>{if(!readerReady)return;const h=location.hash.slice(1);if(['profile','words'].includes(h)){location.replace('/learning.html#'+h);return}if(['quiz','review'].includes(h)){history.replaceState(null,'',ReadingPosition.hash({book,chapter,verse:active}));openCurrentQuiz();return}const p=ReadingPosition.start(location.hash,books,progress.last,legacyState);if(p.book!==book||p.chapter!==chapter||String(p.verse)!==active)load(p.book,p.chapter,p.verse,true)})}
 function applyReaderPrefs(p){if(!p)return;document.documentElement.dataset.theme=p.theme==='dark'||p.theme==='light'?p.theme:'system';if([18,21,24,27,30].includes(p.fontSize))document.documentElement.style.setProperty('--reader-font-size',p.fontSize+'px');$('cn').checked=p.showCN!==false}
 
@@ -110,7 +191,7 @@ user=me.user;if(user?.must_change){location.replace('/password.html');return}
 const announcement=$('announcement');if(announcement){announcement.textContent=me.announcement||'';announcement.hidden=!me.announcement}
 if(user){try{progress=await request('library')}catch(e){offlineRead=true;user=null;try{progress.last=JSON.parse(localStorage.getItem('bible-offline-position')||'null')||progress.last}catch{}}legacyState=me.state;saved=me.state.saved;$('account').textContent=user?'我的学习 · '+user.username:'我的学习 · 离线'}else{try{legacyState=JSON.parse(localStorage.getItem('bible-english-v1')||'{}')}catch{}}
 applyReaderPrefs(legacyState);if(offlineRead){$('done').disabled=true;$('aihint').textContent='离线阅读 · 联网后使用 AI 老师'}
-try{let cfg=await request('config');ai=cfg.ai&&!!user;$('askform').hidden=!ai;$('aihint').textContent=ai?'真实 AI · '+cfg.model:cfg.ai?'请登录后使用真实 AI。':'AI 接口已预留，尚未启用。请使用规则辅助精读或已有的预设精讲。'}catch{}
+try{let cfg=await request('config');ai=cfg.ai&&!!user&&!offlineRead;tutorQuota=cfg.quota||null;$('askform').hidden=!ai;$('tutor-controls').hidden=!ai;$('aihint').textContent=ai?(cfg.provider||'AI')+' · '+cfg.model+' · 问题与最近对话会发送给模型服务商，请勿输入私人敏感信息。':cfg.ai?'请登录后使用 AI 英语老师。':'AI 老师暂未配置，可使用离线进阶练习。'}catch{}
 const start=ReadingPosition.start(location.hash,books,progress.last,legacyState);
 await load(start.book,start.chapter,start.verse||'1',true);if(quizOnOpen)openCurrentQuiz()
 }catch(e){note(e.message)}})();

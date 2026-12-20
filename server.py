@@ -1,17 +1,17 @@
 """Bible English service: public lessons, private accounts and optional Ollama."""
 import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac, gzip, hashlib, io, ipaddress
 from functools import lru_cache
-import accounts, management, reader
+import accounts, management, reader, tutor
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 SITE = Path(__file__).parent / "site"
 VERSES = json.loads((SITE / "verses.js").read_text().split("=", 1)[1].strip().rstrip(";"))
-BASE = os.getenv("OLLAMA_BASE_URL", "").rstrip("/")
-MODEL = os.getenv("OLLAMA_MODEL", "").strip()
-AI = bool(BASE and MODEL)
-LOCK = threading.BoundedSemaphore(1)
+AI=tutor.AI
+MODEL=tutor.MODEL
+LOCK=threading.BoundedSemaphore(3)
+
 def trusted_networks(value):
     nets=[]
     for item in value.split(","):
@@ -119,7 +119,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
         if path=="/api/config":
-            with accounts.db() as c: self.send_json({"ai":AI,"model":MODEL if AI else None,"signup":management.signup(c),"version":"1.11.0"})
+            with accounts.db() as c:
+                u=accounts.user(c,self.headers)
+                self.send_json({"ai":AI,"provider":tutor.PROVIDER,"model":MODEL if AI else None,"quota":management.ai_quota(c,u) if u and not u["must_change"] else None,"signup":management.signup(c),"version":"1.12.0"})
         elif path=="/health":
             with accounts.db() as c: c.execute("SELECT 1")
             self.send_json({"ok":True})
@@ -226,14 +228,20 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(result,cookie=self.session_cookie() if path=="/api/delete-account" else None)
             except ValueError as e: return self.send_json({"error":str(e)},400)
         if path!="/api/ask": return self.send_json({"error":"接口不存在"},404)
-        if not AI: return self.send_json({"error":"本地 Ollama 尚未配置"},503)
+        if not AI: return self.send_json({"error":"AI 老师尚未配置"},503)
         question,verse=payload.get("question"),payload.get("verse")
         if not isinstance(question,str) or not question.strip() or len(question)>1500 or type(verse) is not int or not 1<=verse<=176:
             return self.send_json({"error":"缺少有效问题或经文节号"},400)
+        mode=payload.get("mode","explain")
+        try:
+            if not isinstance(mode,str) or mode not in tutor.MODES: raise ValueError("无效学习模式")
+            history=tutor.history_from(payload.get("history"))
+        except ValueError as e: return self.send_json({"error":str(e)},400)
         book,chapter=payload.get("book"),payload.get("chapter")
         if book is not None:
             if not reader.valid(book,chapter): return self.send_json({"error":"经文位置无效"},400)
-            data=json.loads((reader.ROOT/book/f"{chapter}.json").read_text())
+            try:data=json.loads((reader.ROOT/book/f"{chapter}.json").read_text())
+            except (OSError,ValueError):return self.send_json({"error":"经文文件不可用"},404)
             text=next((v["text"] for v in data["en"] if v["n"].split("-")[0]==str(verse)),None)
             if not text: return self.send_json({"error":"该节无英文经文"},400)
             ref=f"{book} {chapter}:{verse}"
@@ -244,26 +252,18 @@ class Handler(SimpleHTTPRequestHandler):
             ref=f"Luke 1:{verse}"
             event_verse=verse
         if not LOCK.acquire(blocking=False):
-            return self.send_json({"error": "模型正在回答另一问题，请稍后重试"}, 429)
+            return self.send_json({"error": "AI 老师当前请求较多，请稍后重试"}, 429)
         try:
             with accounts.db() as c:
                 if not management.reserve_ai(c,u): return self.send_json({"error":"今日 AI 问答额度已用完"},429)
-            request = urllib.request.Request(
-                BASE + "/api/chat",
-                data=json.dumps({"model": MODEL, "stream": False,
-                    "messages": [{"role": "system", "content": "你是简体中文圣经英语老师。结合经文讲词义、语法、近义词区别和日常例句，保持简洁，清楚区分英语教学与信仰释义。不编造来源，不确定时说明。"},
-                    {"role": "user", "content": f"{ref} (WEB): {text}\n问题：{question}"}],
-                    "options": {"num_predict": 800, "temperature": 0.3}}).encode(),
-                headers={"Content-Type":"application/json"}, method="POST")
-            with urllib.request.urlopen(request, timeout=130) as response:
-                result=json.loads(response.read(1024*1024))
-            answer=result.get("message", {}).get("content", "").strip()
-            if not answer:
-                raise ValueError("empty response")
-            with accounts.db() as c: accounts.event(c,uid,{"kind":"ask","verse":event_verse,"item":question,"details":(ref+"\n"+answer)[:16000],**({"book":book,"chapter":chapter,"verse_ref":str(verse)} if book is not None else {})})
-            self.send_json({"model": MODEL, "answer": answer})
-        except (OSError, ValueError, urllib.error.URLError):
-            self.send_json({"error":"无法从 Ollama 获得回答，请检查模型名称、服务地址和网络"}, 502)
+            answer=tutor.ask(ref,text,question.strip(),mode,history)
+            with accounts.db() as c:
+                accounts.event(c,uid,{"kind":"ask","verse":event_verse,"item":question,"details":(ref+" · "+mode+"\n"+answer)[:16000],**({"book":book,"chapter":chapter,"verse_ref":str(verse)} if book is not None else {})})
+                quota=management.ai_quota(c,u)
+            self.send_json({"model":MODEL,"provider":tutor.PROVIDER,"answer":answer,"quota":quota,"ref":ref})
+        except (OSError,ValueError,KeyError,TypeError,IndexError,RuntimeError,urllib.error.URLError):
+            # Do not expose provider response bodies, API keys or private network details.
+            self.send_json({"error":"AI 老师暂时无法回答，请稍后重试；如持续失败，请联系管理员"},502)
         finally:
             LOCK.release()
 

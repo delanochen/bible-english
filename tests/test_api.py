@@ -7,7 +7,7 @@ class API(unittest.TestCase):
         cls.tmp=tempfile.TemporaryDirectory()
         library=Path(cls.tmp.name)/'library';library.mkdir();(library/'index.json').write_text(json.dumps({'books':[{'id':'LUK','chapters':24},{'id':'GEN','chapters':50}]}))
         (library/'GEN').mkdir();(library/'GEN/3.json').write_text(json.dumps({'en':[{'n':'15','text':'Test verse.'}],'cn':[]}))
-        env={**os.environ,'BIBLE_LIBRARY_ROOT':str(library),'BIBLE_DB_PATH':cls.tmp.name+'/test.sqlite3','BIBLE_SIGNUP_CODE':'unit-test-code','BIBLE_COOKIE_SECURE':'false','OLLAMA_BASE_URL':'','OLLAMA_MODEL':''}
+        env={**os.environ,'BIBLE_LIBRARY_ROOT':str(library),'BIBLE_DB_PATH':cls.tmp.name+'/test.sqlite3','BIBLE_SIGNUP_CODE':'unit-test-code','BIBLE_COOKIE_SECURE':'false','OLLAMA_BASE_URL':'','OLLAMA_MODEL':'','BIBLE_DEEPSEEK_BASE_URL':'','BIBLE_DEEPSEEK_API_KEY':'','BIBLE_DEEPSEEK_MODEL':''}
         cls.proc=subprocess.Popen([sys.executable,'server.py'],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for _ in range(80):
             try:
@@ -55,6 +55,8 @@ class API(unittest.TestCase):
         self.assertEqual(self.req('/api/progress',{},a,origin='https://evil.example')[0],403)
         self.assertEqual(self.req('/api/export',{},a)[1]['history'][0]['item'],'lot')
         self.assertEqual(self.req('/api/ask',{'question':'lot','verse':9},a)[0],503)
+        self.assertIsNone(self.req('/api/config')[1]['quota'])
+        self.assertEqual(self.req('/api/config',cookie=a)[1]['quota']['remaining'],10)
         self.assertEqual(self.req('/api/event',{'kind':'visit','book':'GEN','chapter':3,'verse_ref':'15','item':'Genesis'},a)[0],200)
         h=self.req('/api/history',cookie=a)[1]['recent'][0]
         self.assertEqual((h['book'],h['chapter'],h['verse_ref'],h['verse']),('GEN',3,'15',None))
