@@ -46,14 +46,18 @@ def messages_for(ref,text,question,mode,history):
     return [{"role":"system","content":system}]+history+[{"role":"user","content":question}]
 
 def ask(ref,text,question,mode,history):
-    messages=messages_for(ref,text,question,mode,history)
+    return complete(messages_for(ref,text,question,mode,history))
+
+def complete(messages, structured=False):
     if CLOUD:
         url=DEEPSEEK_BASE+"/chat/completions"
         payload={"model":MODEL,"stream":False,"messages":messages,"max_tokens":1000}
+        if structured:payload.update(response_format={"type":"json_object"},max_tokens=1800)
         headers={"Content-Type":"application/json","Authorization":"Bearer "+DEEPSEEK_KEY}
     elif PROVIDER=="Ollama":
         url=OLLAMA_BASE+"/api/chat"
         payload={"model":MODEL,"stream":False,"messages":messages,"options":{"num_predict":800,"temperature":0.3}}
+        if structured:payload.update(format="json",options={"num_predict":1800,"temperature":0.2})
         headers={"Content-Type":"application/json"}
     else:raise RuntimeError("未配置 AI")
     req=urllib.request.Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers=headers,method="POST")
@@ -66,4 +70,5 @@ def ask(ref,text,question,mode,history):
         result=json.loads(raw)
     answer=(result["choices"][0]["message"]["content"] if CLOUD else result["message"]["content"])
     if not isinstance(answer,str) or not answer.strip():raise ValueError("empty response")
+    if structured and len(answer)>6000:raise ValueError("response too large")
     return answer.strip()[:6000]

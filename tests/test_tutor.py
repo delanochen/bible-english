@@ -27,3 +27,10 @@ class Tutor(unittest.TestCase):
         self.assertNotIn("dummy-test-only",req.data.decode())
         self.assertEqual(body["messages"][-1]["content"],"What does it mean?")
         self.assertEqual(body["max_tokens"],1000)
+
+    def test_structured_json_mode(self):
+        opener=MagicMock()
+        opener.open.return_value.__enter__.return_value.read.return_value=json.dumps({"choices":[{"message":{"content":"{}"}}]}).encode()
+        with patch.object(tutor,"CLOUD",True),patch.object(tutor,"DEEPSEEK_BASE","https://api.deepseek.com"),patch.object(tutor,"DEEPSEEK_KEY","test"),patch("urllib.request.build_opener",return_value=opener):
+            self.assertEqual(tutor.complete([{"role":"system","content":"JSON"}],structured=True),"{}")
+        self.assertEqual(json.loads(opener.open.call_args.args[0].data)["response_format"],{"type":"json_object"})

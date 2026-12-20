@@ -130,3 +130,5 @@ footer details summary{cursor:pointer}
 #word .dict-forms{margin:10px 0}#word .dict-forms summary{cursor:pointer;color:var(--accent)}
 .dict-forms dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}.dict-forms dd{margin:0;overflow-wrap:anywhere}
 #word .dict-external{font-size:13px;margin:14px 0;color:var(--muted)}
+#word-explanation:not(:empty){border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#word-depth{width:100%;min-height:44px}

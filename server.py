@@ -1,10 +1,10 @@
 """Bible English service: public lessons, private accounts and optional Ollama."""
 import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac, gzip, hashlib, io, ipaddress
 from functools import lru_cache
-import accounts, management, reader, tutor
+import accounts, management, reader, tutor, word_explain
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 
 SITE = Path(__file__).parent / "site"
 VERSES = json.loads((SITE / "verses.js").read_text().split("=", 1)[1].strip().rstrip(";"))
@@ -125,6 +125,23 @@ class Handler(SimpleHTTPRequestHandler):
         elif path=="/health":
             with accounts.db() as c: c.execute("SELECT 1")
             self.send_json({"ok":True})
+        elif path=="/api/word-explain":
+            with accounts.db() as c:
+                u=accounts.user(c,self.headers)
+            if not u:return self.send_json({"error":"请先登录"},401)
+            if u["must_change"]:return self.send_json({"error":"请先修改临时密码"},403)
+            if not accounts.allowed_attempt("word-cache:"+str(u["id"]),300):
+                return self.send_json({"error":"查词过于频繁，请稍后重试"},429)
+            try:
+                query=urlsplit(self.path).query
+                if len(query)>1024:raise ValueError()
+                q=parse_qs(query,strict_parsing=True,max_num_fields=4)
+                if set(q)!={"word","book","chapter","verse_ref"} or any(len(v)!=1 for v in q.values()):raise ValueError()
+                payload={k:v[0] for k,v in q.items()}
+                payload["chapter"]=int(payload["chapter"])
+            except ValueError:
+                return self.send_json({"error":"查词参数无效"},400)
+            return self.word_explanation(payload,u,False)
         elif path in ("/api/me","/api/progress","/api/history","/api/admin","/api/library"):
             with accounts.db() as c:
                 u=accounts.user(c,self.headers)
@@ -140,6 +157,18 @@ class Handler(SimpleHTTPRequestHandler):
         elif path.startswith("/api/"):
             self.send_json({"error":"Not found"},404)
         else: super().do_GET()
+
+    def word_explanation(self,payload,u,generate):
+        try:
+            ctx=word_explain.context(payload)
+            result=word_explain.explain(ctx,u,LOCK) if generate else word_explain.lookup(ctx)
+            return self.send_json(result)
+        except word_explain.APIError as e:
+            return self.send_json({"error":str(e)},e.status)
+        except ValueError:
+            return self.send_json({"error":"单词或经文位置无效"},400)
+        except (OSError,sqlite3.Error,KeyError):
+            return self.send_json({"error":"语境讲解暂不可用，仍可查看离线词典"},503)
 
     def list_directory(self, path):
         self.send_error(404)
@@ -196,6 +225,7 @@ class Handler(SimpleHTTPRequestHandler):
                 c.execute("DELETE FROM sessions WHERE user_id=? AND token!=?",(uid,accounts.digest(accounts.token_from(self.headers))))
             return self.send_json({"ok":True})
         if u["must_change"]: return self.send_json({"error":"请先修改临时密码"},403)
+        if path=="/api/word-explain":return self.word_explanation(payload,u,True)
         if path=="/api/library":
             try:
                 with accounts.db() as c: result=reader.update(c,uid,payload)

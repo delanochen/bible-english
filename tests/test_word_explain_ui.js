@@ -1,0 +1,21 @@
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert');
+const root=path.join(__dirname,'../site');
+(async()=>{
+ const nodes=new Map(),calls=[];
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,value:'',innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},replaceChildren(){},querySelectorAll(){return[]}});return nodes.get(id)};
+ const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],body:{classList:{add(){},remove(){}} ,style:{}}},localStorage:{getItem:()=>null,setItem(){}},window:{scrollY:0,matchMedia:()=>({matches:true}),scrollTo(){}},clearTimeout,history:{replaceState(){}},fetch:()=>new Promise(()=>{}),console,URLSearchParams,calls});
+ for(const f of ['verses.js','lessons.js','vocab.js','luke-lessons.js','context-lessons.js','phrase-focus.js','word-forms.js','dictionary.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
+ vm.runInContext(`user={id:1};ai=true;offlineRead=false;let present=true;const arg={word:'Counselor',book:'JHN',chapter:14,verse_ref:'16'};const result={verse_meaning:'保惠师 <script>',bible_context:'圣灵',common_meaning:'顾问',example_en:'She said "hello".',example_zh:'她打招呼。',memory_tip:''};globalThis.run=()=>attachWordExplanation(arg,()=>present);request=async(p,data)=>{calls.push([p,data]);return data?{explanation:result,quota:{remaining:9,limit:10}}:{explanation:null}};`,ctx);
+ await ctx.run();
+ assert.equal(calls.length,1);assert(calls[0][0].includes('word-explain?word=Counselor'));assert.equal(calls[0][1],undefined);
+ assert(node('word-explanation').innerHTML.includes('结合本节深度讲解'));
+ await node('word-depth').onclick();
+ assert.equal(calls[1][1].verse_ref,'16');assert(node('word-explanation').innerHTML.includes('保惠师 &lt;script&gt;'));assert(!node('word-explanation').innerHTML.includes('<script>'));
+ vm.runInContext("request=async(p,data)=>{calls.push([p,data]);return {explanation:result}};ai=false",ctx);
+ await ctx.run();assert.equal(calls.length,3);assert(node('word-explanation').innerHTML.includes('保惠师'));
+ vm.runInContext("ai=true;request=async(p,data)=>{if(data)throw Error('暂时不可用，未扣减额度');return {explanation:null}}",ctx);
+ await ctx.run();await node('word-depth').onclick();assert(node('word-explanation').innerHTML.includes('未扣减额度'));assert(node('word-explanation').innerHTML.includes('结合本节深度讲解'));
+ vm.runInContext("request=async()=>{present=false;return {explanation:result}}",ctx);
+ const before=node('word-explanation').innerHTML;await ctx.run();assert.equal(node('word-explanation').innerHTML,before);
+ console.log('PASS: cache-only auto lookup, explicit AI generation, safe HTML, error retry, stale-response protection.');
+})().catch(e=>{console.error(e);process.exitCode=1});

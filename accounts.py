@@ -48,6 +48,8 @@ def init():
         c.execute("CREATE INDEX IF NOT EXISTS quiz_attempts_user_date ON quiz_attempts(user_id,created_at DESC)")
         import management
         management.init(c)
+        import word_explain
+        word_explain.init(c)
         c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
 
 def hashpw(p,s): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),600000).hex()

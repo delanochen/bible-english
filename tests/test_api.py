@@ -55,6 +55,13 @@ class API(unittest.TestCase):
         self.assertEqual(self.req('/api/progress',{},a,origin='https://evil.example')[0],403)
         self.assertEqual(self.req('/api/export',{},a)[1]['history'][0]['item'],'lot')
         self.assertEqual(self.req('/api/ask',{'question':'lot','verse':9},a)[0],503)
+        word={'word':'Test','book':'GEN','chapter':3,'verse_ref':'15'}
+        query='/api/word-explain?word=Test&book=GEN&chapter=3&verse_ref=15'
+        self.assertEqual(self.req(query)[0],401)
+        self.assertEqual(self.req(query,cookie=a)[1],{'explanation':None,'cached':False})
+        self.assertEqual(self.req('/api/word-explain',word,a)[0],503)
+        self.assertEqual(self.req('/api/word-explain',{**word,'word':'wrong'},a)[0],400)
+        self.assertEqual(self.req('/api/word-explain',word,a,origin='https://evil.example')[0],403)
         self.assertIsNone(self.req('/api/config')[1]['quota'])
         self.assertEqual(self.req('/api/config',cookie=a)[1]['quota']['remaining'],10)
         self.assertEqual(self.req('/api/event',{'kind':'visit','book':'GEN','chapter':3,'verse_ref':'15','item':'Genesis'},a)[0],200)

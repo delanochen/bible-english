@@ -12,6 +12,8 @@ def init(c):
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS admin_audit(id INTEGER PRIMARY KEY,actor INTEGER NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,created_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ai_usage(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,day TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,day));
+    CREATE TABLE IF NOT EXISTS ai_pending(token TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,day TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ai_pending_user_day ON ai_pending(user_id,day,expires);
     """)
     # Import the old code once, not on every restart. It can be revoked in the dashboard.
     if not c.execute("SELECT 1 FROM settings WHERE key='legacy_invite_imported'").fetchone():
@@ -138,20 +140,36 @@ def action(c,u,p):
         audit(c,u,op,uid);return {'ok':True}
     raise ValueError('未知管理操作')
 
-def ai_quota(c,u):
-    day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+def ai_quota(c,u,day=None):
+    day=day or today()
     r=c.execute('SELECT ai_limit FROM users WHERE id=?',(u['id'],)).fetchone()
     maximum=r[0] if r and r[0] is not None else int(setting(c,'daily_ai_limit','10'))
     row=c.execute('SELECT count FROM ai_usage WHERE user_id=? AND day=?',(u['id'],day)).fetchone()
     used=row[0] if row else 0
-    return {"limit":maximum,"used":used,"remaining":max(0,maximum-used)}
+    pending=c.execute('SELECT count(*) FROM ai_pending WHERE user_id=? AND day=? AND expires>?',(u['id'],day,a.now())).fetchone()[0]
+    return {"limit":maximum,"used":used,"remaining":max(0,maximum-used-pending)}
 
 def reserve_ai(c,u):
     c.execute('BEGIN IMMEDIATE')
-    day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-    r=c.execute('SELECT ai_limit FROM users WHERE id=?',(u['id'],)).fetchone()
-    max_count=r[0] if r and r[0] is not None else int(setting(c,'daily_ai_limit','10'))
-    row=c.execute('SELECT count FROM ai_usage WHERE user_id=? AND day=?',(u['id'],day)).fetchone()
-    if (row[0] if row else 0)>=max_count:return False
+    day=today()
+    if not ai_quota(c,u,day)['remaining']:return False
     c.execute('INSERT INTO ai_usage VALUES(?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1',(u['id'],day))
+    return True
+
+def reserve_pending(c,u,token):
+    c.execute('BEGIN IMMEDIATE')
+    c.execute('DELETE FROM ai_pending WHERE expires<=?',(a.now(),))
+    day=today()
+    if not ai_quota(c,u,day)['remaining']:return False
+    c.execute('INSERT INTO ai_pending VALUES(?,?,?,?)',(token,u['id'],day,a.now()+300))
+    return True
+
+def finish_pending(c,token):
+    row=c.execute('SELECT user_id,day FROM ai_pending WHERE token=? AND expires>?',(token,a.now())).fetchone()
+    if not row:return False
+    c.execute('INSERT INTO ai_usage VALUES(?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1',(row['user_id'],row['day']))
+    c.execute('DELETE FROM ai_pending WHERE token=?',(token,))
     return True
