@@ -1,12 +1,11 @@
 # Bible English · 每日圣经英语
 
-为中文母语者设计的圣经英语学习网站。第一章全部 80 节、9 个单元、91 个词汇精讲、18 道随堂测试。响应式布局，支持手机、iPad 和电脑。
+为中文母语者设计的全本圣经英语学习网站，覆盖66卷、1,189章、31,098个 WEB Updated 英文经节记录。逐节专属深度精讲持续建设，实际进度见 `LESSON_PROGRESS.md`；规则辅助精读不等于专属深度精讲。响应式布局支持手机、iPad 和电脑。
 
-- 英文经文可逐节或全段朗读；点词可发音、收藏。内置词汇有美式 IPA、词性、上下文解释、词义辨析和例句；其它词可发音并查询外部词典/AI。
-- 简体中文对照为学习辅助自译，每节有语法讲解。
-- 收藏、测试和完成进度储存在当前浏览器，可导出 JSON 并恢复到另一设备。
-- 内置问答是关键词匹配，不冒充 AI；可选配置 Ollama 真实 AI，也可以把经文和问题带到 ChatGPT。
-- 英文源为 [World English Bible Updated](https://ebible.org/engwebu/LUK01.htm)，[公版许可](https://ebible.org/bible/details.php?id=engwebu)。未复制 NIV 全章。
+- 中英对照、逐节或全章朗读、固定搭配与词形识别、收藏、生词及测验。
+- 登录后个人进度、学习历史、测试成绩在 SQLite 持久化；访客数据保存在本机。
+- PWA 缓存公开静态资源与最近30个章节，可离线阅读已经缓存的经文，不离线修改账号记录。
+- 英文经文源：[World English Bible Updated](https://ebible.org/engwebu/)，[公版许可](https://ebible.org/bible/details.php?id=engwebu)。中文使用公版对照译本。
 
 ## Debian Docker 部署
 
@@ -17,6 +16,8 @@ git clone https://github.com/delanochen/bible-english.git
 cd bible-english
 cp .env.example .env
 chmod 600 .env
+python3 import_bible.py
+python3 build_study.py
 docker compose up -d --build
 docker compose ps
 curl http://127.0.0.1:8088/health
@@ -64,7 +65,7 @@ git pull
 docker compose --profile tunnel up -d --build
 ```
 
-学习记录保存在浏览器的 localStorage，与 Docker 的重建无关。但清理浏览器数据、换域名或换设备会影响记录，请用网站的备份功能定期导出。关闭 Tunnel 可使用 docker compose --profile tunnel down。没有 Cloudflare 端实测前，不能视为域名已成功上线。
+登录账号的学习记录在 SQLite 数据卷中，访客记录在浏览器 localStorage。升级前请使用在线备份并核验数据库；不要删除数据卷。关闭 Tunnel 可使用 docker compose --profile tunnel down。没有 Cloudflare 端实测前，不能视为域名已成功上线。
 
 ## V1.1：个人账号、数据库与跨设备同步
 
@@ -171,3 +172,23 @@ docker compose --profile tunnel ps
 - 全章39节、52张经节专属精讲卡，升级原有3卡并补齐36节；累计255个独立经节、283卡，剩余30,843节（不含旧路加第1章未重审课程）。
 - 涵盖原文词组、IPA、词性及实际词形、字面与上下文义、现代用法、辨析、真正的语法结构与原创生活例句；特别注明5:25的WEB原文 laying 与标准现代英语 lying 的区别。
 - 维护左侧5个真实主题分段、现有词义与原文练习。测试校验每节覆盖、卡片字段、词组原文（经文JSON已生成时）、渲染和题库；AI仍未启用，不改变语音或数据库。
+
+
+## V1.12 第一批：性能、安全、测验与运维
+
+- 公开文本资源使用 ETag、no-cache 与按需 gzip（Vary: Accept-Encoding）；私人 API 保持 no-store。
+- PWA 经文目录、规则资料与最近30章采用缓存优先并后台更新，API 不进入缓存。
+- 登录限流优先用户名及受信任代理所提供的真实客户端 IP。部署时在 `.env` 配置 `BIBLE_TRUSTED_PROXY_CIDRS` 为 cloudflared 的精确容器地址（IPv4 /32、IPv6 /128）或专用隔离代理网段。可用 `docker inspect` 确认 tunnel 的地址；代理重新创建后需重新核对，禁止信任整个任意私网。
+- 学习活动记录新增书卷、章、节；旧数据保留，明确的旧路加第一章节号继续兼容。所有章节的已完成测试成绩写入 `quiz_attempts`，使用独立编号防止重试重复；成绩是学习用途的客户端自报结果。
+- 规则填空排除独立功能词，优先核心实词或具备可选项的真实词组，随机抽题与洗牌；`python3 build_study.py` 重新生成规则资料，不改经文。
+- GitHub Actions 在 push / PR 运行 Python 标准库与 Node 测试。生成经文未纳入仓库；部署时需完整导入并验证经文匹配。
+
+### 定时在线备份（仅 Bible 数据卷）
+
+```bash
+python3 scripts/backup_sqlite.py --docker-volume bible-english_bible_data --output /opt/bible-english-backups --keep-days 30
+```
+
+使用 SQLite backup API、复制后完整性校验、原子写入和 0600 权限；只清理自动备份命名范围内超过保留期的文件。手动发布前备份用 `--prefix bible-before-release`，不会被自动清理。建议由 Debian systemd timer 每天运行；不要复制运行中 SQLite 文件替代在线备份。恢复前先停 Bible 服务、备份当前库、核验目标库并根据数据卷所有权恢复，严禁删除其他服务的数据。
+
+Cloudflared 固定为已核验的 2026.10.7 镜像及摘要；单独更新 Bible 服务使用 `docker compose up -d --build --no-deps bible`，不重建 tunnel 或 Invoice。
