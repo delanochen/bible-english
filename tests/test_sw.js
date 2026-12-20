@@ -13,6 +13,6 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
  assert.equal(await request('/api/me'),null);assert.equal(await request('/library-data/LUK/5.json?private=1'),null);
  offline=false;for(let i=1;i<=35;i++)await request('/library-data/GEN/'+i+'.json');
  assert.equal([...store.keys()].filter(x=>x.includes('/library-data/')).length,30);
- const versioned=await request('/vocab.js?v=1.12.3');assert(versioned.ok);offline=true;assert.equal((await request('/vocab.js?v=1.12.3')).value,versioned.value);assert.equal(await request('/vocab.js?private=1'),null);assert.equal(await request('/api/me?v=1.12.3'),null);
+ const versioned=await request('/vocab.js?v=1.12.4');assert(versioned.ok);offline=true;assert.equal((await request('/vocab.js?v=1.12.4')).value,versioned.value);assert.equal(await request('/vocab.js?private=1'),null);assert.equal(await request('/api/me?v=1.12.4'),null);
  console.log('PASS: versioned assets, offline chapter cache, stale-while-revalidate, 30-chapter eviction and no API cache.');
 })().catch(e=>{console.error(e);process.exitCode=1});

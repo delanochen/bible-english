@@ -49,8 +49,10 @@ def match_vocab(text,rules,limit=4):
     return out
 
 def segments(text):
-    # Punctuation reading groups, not grammatical clause boundaries.
-    return [p.strip() for p in re.findall(r'[^,;:!?.]+(?:[,;:!?.]+|$)|[,;:!?.]+',text) if p.strip()]
+    # Preserve the complete original verse. Punctuation is not a reliable
+    # grammatical boundary; curated lessons can explain meaningful clauses.
+    return [text.strip()] if text.strip() else []
+
 STOP=set("a an the and or but if then than that this these those there here when while where what who whom which whose how why of for to from in on at by with as into out upon over under after before is am are was were be been being do does did have has had shall will would can could may might must should not no yes it its he him his she her they them their we us our you your i me my all also very so now unto".split())
 def eligible(w):
     return len(w)>=3 and w.casefold() not in STOP and w.casefold() not in LOW_VALUE

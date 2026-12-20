@@ -39,9 +39,6 @@ header{position:sticky;top:0;z-index:8}.catalog,.inspector{top:85px;max-height:c
 #panel .panelhead{flex:none;gap:10px}
 #panel .panelhead h2{font-size:16px;margin:0;min-width:0;overflow-wrap:anywhere}
 #panel .panelhead button{flex:none;margin:0;min-height:36px;padding:6px 12px}
-.assistant-tabs{display:flex;flex:none;gap:4px;border-bottom:1px solid var(--line);padding-bottom:7px}
-#panel .assistant-tabs button{flex:1;min-width:0;white-space:nowrap;font-size:14px;padding:8px 4px;margin:0}
-#panel .assistant-tabs button[aria-pressed="true"]{border-color:var(--accent);font-weight:700}
 .assistant-toolbar{display:flex;align-items:center;gap:7px;flex:none;min-width:0}
 .assistant-toolbar select{flex:1;min-width:0;width:auto;padding:8px;font-size:14px}
 #panel .assistant-toolbar button{flex:none;padding:6px 9px;margin:0;min-height:38px;white-space:nowrap}
@@ -59,13 +56,24 @@ header{position:sticky;top:0;z-index:8}.catalog,.inspector{top:85px;max-height:c
 #panel #askform{display:flex;align-items:flex-end;flex:none;gap:7px;border-top:1px solid var(--line);padding-top:7px}
 #panel #question{flex:1;min-width:0;min-height:48px;height:54px;max-height:100px;resize:none;font-size:16px;padding:8px}
 #panel #tutor-send{flex:none;margin:0;min-height:44px;padding:8px 14px}
+/* Each activity has its own screen; the reading position stays behind it. */
+#panel .panelhead{justify-content:flex-start;border-bottom:1px solid var(--line);padding-bottom:8px}
+#panel.open .panelhead button{display:inline-flex;align-items:center}
+#panel .panelhead h2{flex:1;text-align:center}
+#ai-fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));z-index:35;min-height:48px;min-width:58px;border-radius:24px;background:var(--accent);color:var(--paper);border:1px solid var(--accent);box-shadow:0 4px 16px #0003;font-weight:700}
+.chapter-end{background:var(--paper);padding:16px;border:1px solid var(--line);border-radius:14px;margin:20px 0 10px}
+.chapter-end h2{font-size:18px}
+#chapter-quiz,#quiz-next-chapter{background:var(--accent);color:var(--paper);width:100%;font-weight:650;min-height:44px}
+#panel #quiz-finish{flex:none;border-top:1px solid var(--line);padding-top:5px}
+#panel .study-original{font:21px/1.65 ui-serif,Georgia,serif}
+footer{padding-bottom:85px}
 @media(max-width:1050px){
- #panel{display:none;height:min(65dvh,600px);max-height:calc(var(--assistant-viewport,100dvh) - 20px);bottom:calc(14px + var(--assistant-keyboard,0px))}
+ body.assistant-open{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+ #panel{position:fixed;inset:auto 0 var(--assistant-keyboard,0px);width:100%;height:var(--assistant-viewport,100dvh);max-height:none;border:0;border-radius:0;box-shadow:none;z-index:30;display:none;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));gap:9px}
  #panel.open{display:flex}
-}
-@media(max-width:650px){
- #panel{right:8px;bottom:calc(8px + var(--assistant-keyboard,0px));width:calc(100% - 16px);height:min(65dvh,600px);max-height:calc(var(--assistant-viewport,100dvh) - 16px);padding:10px 12px max(10px,env(safe-area-inset-bottom));gap:6px}
- #panel .assistant-tabs button{min-height:38px}
+ #panel .panelhead button{display:inline-flex;min-height:44px}
+ #panel .assistant-scroll{padding-bottom:68px}
+ #panel #quiz-finish{padding-right:70px}
 }
 
 /* Phrase words remain individually selectable, without losing the phrase itself. */

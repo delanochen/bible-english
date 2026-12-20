@@ -44,7 +44,7 @@ openStudy('1');globalThis.generatedCard=$('word').innerHTML;
 showWord('In the beginning',false);globalThis.ruleCard=$('word').innerHTML;
 `,context);
 assert(context.generatedSummary.includes('1 / 1'));
-assert(context.generatedCard.includes('原文分组朗读')&&context.generatedCard.includes('语法观察')&&context.generatedCard.includes('起初，神创造天地'));
+assert(context.generatedCard.includes('朗读原文')&&context.generatedCard.includes('语法观察')&&context.generatedCard.includes('起初，神创造天地'));
 assert(context.ruleCard.includes('规则词汇提示')&&context.ruleCard.includes('在起初'));
 console.log('PASS: full-Bible generated study panel and contextual rule lookup.');
 vm.runInContext(`

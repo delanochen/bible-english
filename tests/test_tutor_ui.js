@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert');const root=path.join(__dirname,'../site');
 (async()=>{
- const nodes=new Map(),calls=[],node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,value:'',innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},replaceChildren(){},querySelectorAll(){return[]}});return nodes.get(id)};
- const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[]},localStorage:{getItem:()=>null,setItem(){}},window:{},history:{replaceState(){}},fetch:()=>new Promise(()=>{}),console,calls});
+ const nodes=new Map(),calls=[],scrolls=[],bodyClasses=new Set(),body={classList:{add:k=>bodyClasses.add(k),remove:k=>bodyClasses.delete(k)},style:{}},node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,value:'',innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},replaceChildren(){},querySelectorAll(){return[]}});return nodes.get(id)};
+ const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],body},localStorage:{getItem:()=>null,setItem(){}},window:{scrollY:421,matchMedia:()=>({matches:true}),scrollTo:(x,y)=>scrolls.push(y)},clearTimeout,history:{replaceState(){}},fetch:()=>new Promise(()=>{}),console,calls});
  for(const file of ['verses.js','lessons.js','vocab.js','luke-lessons.js','context-lessons.js','phrase-focus.js','word-forms.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
  vm.runInContext(`book='LUK';chapter=5;active='5';user={id:1};ai=true;tutorMode='dialogue';tutorQuota={limit:10,remaining:10};request=async(path,p)=>{calls.push(p);return {answer:'<script>no</script> Try a sentence.',quota:{limit:10,remaining:8}}};globalThis.run=t=>submitTutor(t);`,ctx);
  await ctx.run('Start');await ctx.run('My answer');
@@ -34,7 +34,24 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('ass
  // Both reader entry points have exactly the same controls.
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  assert.equal(html,fs.readFileSync(path.join(root,'bible.html'),'utf8'));
- for(const id of ['panel','tab-study','tab-quiz','tab-tutor','quiz-options','quizbox','tutor-section','tutor-messages','askform','close'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ for(const id of ['panel','chapter-quiz','ai-fab','quiz-next-chapter','quiz-options','quizbox','tutor-section','tutor-messages','askform','close'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ assert(!html.includes('assistant-tabs')&&!html.includes('nav-quiz'));
+ assert(html.indexOf('id="chapter-quiz"')>html.indexOf('id="verses"'));
+ assert(!html.includes('关闭学习助手'));
+ vm.runInContext("dismissPanel();readerReady=true;showPanel('study');$('study-view').scrollTop=812;openFloatingTutor()",ctx);
+ assert(bodyClasses.has('assistant-open'));assert.equal(body.style.top,'-421px');
+ assert(node('ai-fab').hidden&&!node('tutor-section').hidden);
+ vm.runInContext("closePanel()",ctx);
+ assert(!node('study-view').hidden&&!node('ai-fab').hidden);
+ assert.equal(node('study-view').scrollTop,812);
+ vm.runInContext("closePanel()",ctx);
+ assert(!bodyClasses.has('assistant-open'));assert.equal(scrolls.at(-1),421);
+ vm.runInContext("startLocalQuiz('original');$('quizbox').innerHTML='Question 3';$('quizbox').scrollTop=70;openFloatingTutor();closePanel()",ctx);
+ assert.equal(node('quizbox').innerHTML,'Question 3');assert.equal(node('quizbox').scrollTop,70);
+ assert(!node('quizbox').hidden);
+ vm.runInContext("quizAttempt('original',1)(1)",ctx);
+ assert(!node('quiz-finish').hidden);
+ vm.runInContext("startLocalQuiz('original')",ctx);assert(node('quiz-finish').hidden);
  assert(!html.includes('tutor-mode-hint')&&!html.includes('AI 英语老师</h3>'));
  console.log('PASS: contextual tutoring, safe rendering, separate quiz/dialogue panes, preserved progress, and concise AI entry.');
 })().catch(e=>{console.error(e);process.exitCode=1});

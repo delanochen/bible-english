@@ -29,6 +29,9 @@ class Study(unittest.TestCase):
         for _,r in rules:self.assertTrue(all(r.values()))
         self.assertTrue(match_rules('The door was opened by him.',rules,3))
         self.assertTrue(match_rules('Unless you hurry, you will miss the bus.',rules,3))
+    def test_reading_preserves_quotes(self):
+        text = '“Where is he who is born King of the Jews? For we saw his star in the east, and have come to worship him.”'
+        self.assertEqual(segments(text), [text])
     def test_reading_and_quiz(self):
         text='In the beginning, God created the heavens and the earth.'
         self.assertEqual(' '.join(segments(text)),text)

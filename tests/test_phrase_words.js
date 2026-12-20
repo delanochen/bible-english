@@ -43,7 +43,7 @@ const root=path.join(__dirname,'../site');
  assert(JSON.parse(store.get('bible-english-v1')).saved.includes('sexually'));
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  assert(html.indexOf('id="study-actions"')<html.indexOf('id="study-view"'));
- assert(html.includes('/bible.js?v=1.12.3'));
+ assert(html.includes('/bible.js?v=1.12.4'));
  assert.equal(html,fs.readFileSync(path.join(root,'bible.html'),'utf8'));
  console.log('PASS: individual phrase words, independent phrase/word account saves, guest saves, unknown words and fixed toolbar.');
 })().catch(e=>{console.error(e);process.exitCode=1});
