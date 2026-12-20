@@ -8,9 +8,9 @@ vm.runInContext(`
   globalThis.testNotes=LUKE_NOTES;
   globalThis.validate=(ch,v,term)=>{book='LUK';chapter=ch;active=String(v);rows=[{n:String(v),en:[{n:String(v),text:term}],cn:[]}];drawLesson();showWord(term,false);return {highlight:tokens(term,String(v)),card:$('word').innerHTML,overview:$('chapter-lesson').innerHTML};};
 `,context);
-const entries=context.testNotes;assert.equal(entries.length,194);
+const entries=context.testNotes;assert.equal(entries.length,191);
 for(let ch=2;ch<=24;ch++){
- const list=entries.filter(n=>n.chapter===ch);assert.equal(list.length,ch===2?52:ch===3?38:ch===4?44:3);
+ const list=entries.filter(n=>n.chapter===ch);assert.equal(list.length,ch===2?52:ch===3?38:ch===4?44:ch===5?0:3);
  assert.equal(new Set(list.map(n=>n.verse)).size,list.length);
  for(const n of list){
   for(const k of ['word','ipa','pos','meaning','context','contrast','grammar','example','translation'])assert(n[k],ch+' '+k);
@@ -18,7 +18,7 @@ for(let ch=2;ch<=24;ch++){
   assert(r.highlight.includes('lesson-token'));assert(r.card.includes('语法拆解'));assert(r.card.includes('预设精讲'));assert(r.overview.includes(n.word));
  }
 }
-console.log('PASS: 23 chapters, 194 notes, full verse coverage for Luke 2–4, phrase highlighting, lesson cards and chapter outlines.');
+console.log('PASS: 191 legacy notes, full verse coverage for Luke 2–4, phrase highlighting, lesson cards and chapter outlines.');
 // Test non-Luke generated study material, preserving curated precedence.
 vm.runInContext(`
 book='GEN';chapter=1;active='1';books=[{id:'GEN',zh:'创世记',en:'Genesis',chapters:50,testament:'OT'}];
@@ -48,7 +48,7 @@ console.log('PASS: original Luke 1 grammar integrated into unified chapter.');
 vm.runInContext(`
 book='MAT';chapter=1;active='19';books=[{id:'MAT',zh:'马太福音',en:'Matthew',chapters:28,testament:'NT'}];
 rows=[{n:'19',en:[{n:'19',text:'Joseph, her husband, being a righteous man, and not willing to make her a public example, intended to put her away secretly.'}],cn:[]}];studyData={};
-globalThis.matNotes=CONTEXT_NOTES;globalThis.surfaces=tokens(rows[0].en[0].text,'19');
+globalThis.matNotes=CONTEXT_NOTES.filter(n=>n.book==='MAT');globalThis.surfaces=tokens(rows[0].en[0].text,'19');
 openStudy('19');globalThis.matFocus=$('word').innerHTML;
 showWord('make her a public example',false);globalThis.matCard=$('word').innerHTML;
 book='GEN';active='1';rows=[{n:'1',en:[{n:'1',text:'Our work was in vain.'}],cn:[]}];showWord('in vain',false);globalThis.phraseCard=$('word').innerHTML;
@@ -61,3 +61,27 @@ for(const label of ['字面拆解','上下文词义与翻译','现代英语怎�
 assert(context.matCard.includes('以警戒')&&context.matCard.includes('Cambridge'));
 assert(context.phraseCard.includes('通用用法，非经节专属审校')&&context.phraseCard.includes('徒劳'));
 console.log('PASS: Matthew 1 all 25 verses/40 cards, multi-phrase tokens, modern usage, and separate reusable phrase guidance.');
+
+const chapter5Path=path.join(root,'library-data','LUK','5.json');
+const hasChapter5=fs.existsSync(chapter5Path);
+const chapter5=hasChapter5?JSON.parse(fs.readFileSync(chapter5Path,'utf8')).en:null;
+const luk5=vm.runInContext("CONTEXT_NOTES.filter(n=>n.book==='LUK'&&n.chapter===5)",context);
+assert.equal(luk5.length,52);
+assert.equal(new Set(luk5.map(n=>n.verse)).size,39);
+assert.deepEqual([...new Set(luk5.map(n=>n.verse))],Array.from({length:39},(_,i)=>i+1));
+assert.equal(new Set(luk5.map(n=>n.verse+':'+n.word)).size,52);
+for(const n of luk5){
+ for(const k of ['word','ipa','pos','meaning','literal','context','contrast','grammar','modern','example','translation'])assert(n[k],n.verse+' '+k);
+ const full=chapter5?.find(v=>Number(v.n)===n.verse)?.text||n.word;
+ assert(full.toLowerCase().includes(n.word.toLowerCase()),n.verse+' '+n.word);
+ const r=context.validate(5,n.verse,full);
+ assert(r.highlight.includes('data-word="'+n.word+'"')||r.highlight.toLowerCase().includes(('data-word="'+n.word+'"').toLowerCase()),n.word);
+ vm.runInContext(`showWord(${JSON.stringify(n.word)},false);globalThis.luk5Card=$('word').innerHTML;`,context);
+ for(const label of ['字面拆解','上下文词义与翻译','现代英语怎么说','近义词','语法拆解','日常英语例句'])assert(context.luk5Card.includes(label),n.verse+' '+label);
+}
+vm.runInContext("book='LUK';chapter=5;globalThis.luk5Quiz=quizPool();",context);
+assert.equal(context.luk5Quiz.length,52);
+const keys=new Set([...entries.map(n=>'LUK:'+n.chapter+':'+n.verse),...context.matNotes.map(n=>n.book+':'+n.chapter+':'+n.verse),...luk5.map(n=>n.book+':'+n.chapter+':'+n.verse)]);
+assert.equal(keys.size,255);
+assert.equal(entries.length+context.matNotes.length+luk5.length,283);
+console.log('PASS: Luke 5, all 39 verses / 52 upgraded cards, focus rendering, quiz pool, 255 total verses / 283 cards; source match '+(hasChapter5?'checked':'generated source absent'));
