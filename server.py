@@ -1,5 +1,6 @@
 """Bible English service: public lessons, private accounts and optional Ollama."""
-import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac
+import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac, gzip, hashlib, io
+from functools import lru_cache
 import accounts, management, reader
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +12,26 @@ BASE = os.getenv("OLLAMA_BASE_URL", "").rstrip("/")
 MODEL = os.getenv("OLLAMA_MODEL", "").strip()
 AI = bool(BASE and MODEL)
 LOCK = threading.BoundedSemaphore(1)
+TEXT_SUFFIXES={".html",".js",".css",".json",".webmanifest",".svg",".txt"}
+
+def gzip_allowed(header):
+    enc={}
+    for part in header.split(","):
+        name,*params=part.strip().lower().split(";")
+        q=1.0
+        for param in params:
+            if param.strip().startswith("q="):
+                try:q=float(param.strip()[2:])
+                except ValueError:q=0.0
+        enc[name.strip()]=q
+    return enc.get("gzip",enc.get("*",0))>0
+
+@lru_cache(maxsize=64)
+def static_bytes(path,mtime,size,compress):
+    raw=Path(path).read_bytes()
+    data=gzip.compress(raw,mtime=0) if compress else raw
+    return data,'"'+hashlib.sha256(data).hexdigest()+'"'
+
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -20,9 +41,49 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Cache-Control", "no-store")
+        path=urlsplit(self.path).path
+        self.send_header("Cache-Control", "no-store" if path.startswith("/api/") or path=="/health" else "no-cache")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         super().end_headers()
+
+    def send_head(self):
+        # Only public files below SITE can be served. API responses never use this path.
+        path=Path(self.translate_path(self.path)).resolve()
+        if not path.is_relative_to(SITE.resolve()):
+            self.send_error(404);return None
+        if path.is_dir():
+            if not urlsplit(self.path).path.endswith("/"):
+                return super().send_head()
+            path=(path/"index.html").resolve()
+            if not path.is_relative_to(SITE.resolve()):
+                self.send_error(404);return None
+        if not path.is_file():
+            self.send_error(404);return None
+        if path.suffix.lower() not in TEXT_SUFFIXES:
+            return super().send_head()
+        try:
+            st=path.stat()
+            compress=st.st_size>=256 and gzip_allowed(self.headers.get("Accept-Encoding",""))
+            data,etag=static_bytes(str(path),st.st_mtime_ns,st.st_size,compress)
+        except OSError:
+            self.send_error(404);return None
+        supplied=[x.strip().removeprefix("W/") for x in self.headers.get("If-None-Match","").split(",")]
+        unchanged=etag in supplied or "*" in supplied
+        self.send_response(304 if unchanged else 200)
+        self.send_header("ETag",etag)
+        self.send_header("Vary","Accept-Encoding")
+        if compress:self.send_header("Content-Encoding","gzip")
+        if not unchanged:
+            self.send_header("Content-Type",self.guess_type(str(path)))
+            self.send_header("Content-Length",str(len(data)))
+            self.send_header("Last-Modified",self.date_time_string(st.st_mtime))
+        self.end_headers()
+        return None if unchanged else io.BytesIO(data)
+
+    def do_HEAD(self):
+        if urlsplit(self.path).path.startswith("/api/"):
+            self.send_response(405);self.send_header("Allow","GET, POST");self.end_headers();return
+        super().do_HEAD()
 
     def send_json(self, value, status=200, cookie=None):
         raw = json.dumps(value, ensure_ascii=False).encode("utf-8")
