@@ -1,12 +1,17 @@
 // Cache only public lesson assets; never cache authenticated APIs or personal data.
-const CACHE='bible-english-public-v1.12.5';
-const LIBRARY='bible-english-library-v1',MAX_CHAPTERS=30;
+const CACHE='bible-english-public-v1.13.1';
+const LIBRARY='bible-english-library-v2',MAX_CHAPTERS=30;
+const DICTIONARY=/^\/library-data\/dict\/[a-z]\.json$/;
+const DICT_FILES=[...'abcdefghijklmnopqrstuvwxyz'].map(l=>'/library-data/dict/'+l+'.json');
+DICT_FILES.push('/library-data/dict/manifest.json','/library-data/dict/LICENSE.txt');
 const BOOK_DATA=/^\/library-data\/[A-Z0-9]{3}\/\d{1,3}\.json$/;
 const META=new Set(['/library-data/index.json','/library-data/study-rules.json']);
-const ASSETS=['/','/index.html','/bible.html','/bible.css','/learning.html','/bible.js','/reading-position.js','/chapter-sections.js','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/context-lessons.js','/phrase-focus.js','/word-forms.js','/voice.js','/app.js','/account.js','/account.js?v=1.12.5','/history-location.js','/manifest.webmanifest','/mark.svg','/bible.css?v=1.12.5','/bible.js?v=1.12.5','/vocab.js?v=1.12.5','/context-lessons.js?v=1.12.5','/phrase-focus.js?v=1.12.5'];
+const ASSETS=['/','/index.html','/bible.html','/bible.css','/learning.html','/bible.js','/reading-position.js','/chapter-sections.js','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/context-lessons.js','/phrase-focus.js','/word-forms.js','/voice.js','/app.js','/app.js?v=1.13.1','/dictionary.js','/dictionary.js?v=1.13.1','/account.js','/account.js?v=1.13.1','/history-location.js','/manifest.webmanifest','/mark.svg','/bible.css?v=1.13.1','/bible.js?v=1.13.1','/vocab.js?v=1.13.1','/context-lessons.js?v=1.13.1','/phrase-focus.js?v=1.13.1'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  await (await caches.open(CACHE)).addAll(ASSETS);
  const c=await caches.open(LIBRARY);await Promise.all([...META].map(p=>c.add(p).catch(()=>{})));
+ // Cache all small dictionary shards during installation; JS parses only requested initials.
+ await c.addAll(DICT_FILES);
  await self.skipWaiting();
 })()));
 // Serialize writes so simultaneous chapter loads cannot exceed the bound.
@@ -30,11 +35,23 @@ function libraryRequest(event,path){
  event.respondWith(cache.then(c=>c.match(path)).then(hit=>hit||network).catch(()=>Response.error()));
 }
 
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('bible-english-public-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ const keys=await caches.keys(),current=await caches.open(LIBRARY);
+ for(const old of keys.filter(k=>k.startsWith('bible-english-library-')&&k!==LIBRARY)){
+  try{
+   const previous=await caches.open(old);
+   const chapters=(await previous.keys()).filter(r=>BOOK_DATA.test(new URL(r.url).pathname)).slice(-MAX_CHAPTERS);
+   for(const req of chapters){const path=new URL(req.url).pathname;if(!await current.match(path)){const hit=await previous.match(req);if(hit)await storeLibrary(current,path,hit)}}
+   await caches.delete(old);
+  }catch{} // keep previous cache if migration is interrupted
+ }
+ await Promise.all(keys.filter(k=>k.startsWith('bible-english-public-')&&k!==CACHE).map(k=>caches.delete(k)));
+ await self.clients.claim();
+})()));
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(event.request.method!=='GET'||u.origin!==location.origin)return;
- if(!u.search&&(META.has(u.pathname)||BOOK_DATA.test(u.pathname))){libraryRequest(event,u.pathname);return}
+ if(!u.search&&(META.has(u.pathname)||BOOK_DATA.test(u.pathname)||DICTIONARY.test(u.pathname)||DICT_FILES.includes(u.pathname))){libraryRequest(event,u.pathname);return}
  if(!ASSETS.includes(u.pathname+u.search))return;
  const net=fetch(event.request).then(async r=>{if(r.ok)await (await caches.open(CACHE)).put(event.request,r.clone()).catch(()=>{});return r});
  event.respondWith(net.catch(()=>caches.match(event.request).then(r=>r||Response.error())));

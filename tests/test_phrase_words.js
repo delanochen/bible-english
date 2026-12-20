@@ -6,7 +6,7 @@ const root=path.join(__dirname,'../site');
  const nodes=new Map(),writes=[],store=new Map();
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,disabled:false,textContent:'',innerHTML:'',classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return[]},replaceChildren(){this.innerHTML=''}});return nodes.get(id)};
  const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[]},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},fetch:()=>new Promise(()=>{}),window:{},history:{replaceState(){}},console,writes});
- for(const file of ['verses.js','lessons.js','vocab.js','luke-lessons.js','context-lessons.js','phrase-focus.js','word-forms.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+ for(const file of ['verses.js','lessons.js','vocab.js','luke-lessons.js','context-lessons.js','phrase-focus.js','word-forms.js','dictionary.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
  vm.runInContext(`
  book='MAT';chapter=1;active='25';books=[{id:'MAT',zh:'马太福音',en:'Matthew',chapters:28}];
  rows=[{n:'25',en:[{n:'25',text:'and didn’t know her sexually until she had given birth to her firstborn son.'}],cn:[]}];
@@ -43,7 +43,7 @@ const root=path.join(__dirname,'../site');
  assert(JSON.parse(store.get('bible-english-v1')).saved.includes('sexually'));
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  assert(html.indexOf('id="study-actions"')<html.indexOf('id="study-view"'));
- assert(html.includes('/bible.js?v=1.12.5'));
+ assert(html.includes('/bible.js?v=1.13.1'));
  assert.equal(html,fs.readFileSync(path.join(root,'bible.html'),'utf8'));
  console.log('PASS: individual phrase words, independent phrase/word account saves, guest saves, unknown words and fixed toolbar.');
 })().catch(e=>{console.error(e);process.exitCode=1});

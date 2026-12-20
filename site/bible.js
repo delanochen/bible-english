@@ -85,8 +85,8 @@ function focusCard(x){
  const field=(label,value)=>typeof value==='string'&&value.trim()?'<h4>'+label+'</h4><p>'+escape(value)+'</p>':'';
  return field('字面拆解',x.literal)+field(x.generic?'常见含义（请结合本节）':'上下文词义与翻译',x.context)+field('现代英语怎么说？',x.modern)+field('近义词 / 用法辨析',x.contrast)+field('语法拆解',x.grammar)+(x.word==='make her a public example'?'<p><a href="https://dictionary.cambridge.org/us/dictionary/english/make-an-example-of" target="_blank" rel="noopener">查看 Cambridge 固定搭配词典</a></p>':'')+(x.example&&x.translation?studyExample(x):'');
 }
-function showFocus(w,x,play){word=norm(w);$('word').innerHTML='<div class="lesson-tag">'+(x.generic?'固定搭配 · 通用用法，非经节专属审校':(info()?.zh||book)+' '+chapter+':'+active+' · 预设精讲'+(x.shared?' · 家谱共用句型':''))+'</div>'+phraseBackButton()+phraseHeading(w)+(x.ipa?'<p class="ipa">'+escape(x.ipa)+' · '+escape(x.pos)+'</p>':'<p class="ipa">'+escape(x.word)+'</p>')+'<div class="meaning">'+escape(x.meaning)+'</div>'+focusCard(x)+(WordForms.get(w).length?morphology(w):'')+(focusList(active)?'<button data-return-study="1">查看本节全部知识点</button>':'');$('pronounce').hidden=$('save').hidden=false;$('save').textContent=saved.includes(word)?'✓ 已收藏':(w.includes(' ')?'收藏词组':'收藏单词');showPanel('study');if(play)speak(w);event('word',word)}
-function showRuleWord(w,hit,play){const x=hit.rule;word=norm(w);$('word').innerHTML='<div class="lesson-tag">'+(hit.baseLookup?'原形词库释义':hit.surfaceLookup?'词汇库常见义':'规则词汇提示')+' · 非上下文审校</div>'+phraseBackButton()+phraseHeading(w)+morphology(w)+'<p class="ipa">'+escape(x.label)+' · '+escape(x.form)+'</p><div class="meaning">'+escape(x.meaning)+'</div><h4>搭配／常见词义辨析</h4><p>'+escape(x.contrast)+'</p><p class="muted">这些是通用词义，请结合中英文对照确认本节含义。</p>'+studyExample(x)+'<button data-return-study="1">返回本节精读</button>';$('pronounce').hidden=$('save').hidden=false;$('save').textContent=saved.includes(word)?'✓ 已收藏':'收藏单词';showPanel('study');if(play)speak(w);event('word',word)}
+function showFocus(w,x,play){word=norm(w);$('word').innerHTML='<div class="lesson-tag">'+(x.generic?'固定搭配 · 通用用法，非经节专属审校':(info()?.zh||book)+' '+chapter+':'+active+' · 预设精讲'+(x.shared?' · 家谱共用句型':''))+'</div>'+phraseBackButton()+phraseHeading(w)+(x.ipa?'<p class="ipa">'+escape(x.ipa)+' · '+escape(x.pos)+'</p>':'<p class="ipa">'+escape(x.word)+'</p>')+'<div class="meaning">'+escape(x.meaning)+'</div>'+focusCard(x)+(WordForms.get(w).length?morphology(w):'')+(focusList(active)?'<button data-return-study="1">查看本节全部知识点</button>':'');$('pronounce').hidden=$('save').hidden=false;$('save').textContent=saved.includes(word)?'✓ 已收藏':(w.includes(' ')?'收藏词组':'收藏单词');$('word').innerHTML+=dictionaryExternal(w);showPanel('study');if(play)speak(w);event('word',word)}
+function showRuleWord(w,hit,play){const x=hit.rule;word=norm(w);$('word').innerHTML='<div class="lesson-tag">'+(hit.baseLookup?'原形词库释义':hit.surfaceLookup?'词汇库常见义':'规则词汇提示')+' · 非上下文审校</div>'+phraseBackButton()+phraseHeading(w)+morphology(w)+'<p class="ipa">'+escape(x.label)+' · '+escape(x.form)+'</p><div class="meaning">'+escape(x.meaning)+'</div><h4>搭配／常见词义辨析</h4><p>'+escape(x.contrast)+'</p><p class="muted">这些是通用词义，请结合中英文对照确认本节含义。</p>'+studyExample(x)+'<button data-return-study="1">返回本节精读</button>';$('pronounce').hidden=$('save').hidden=false;$('save').textContent=saved.includes(word)?'✓ 已收藏':'收藏单词';$('word').innerHTML+=dictionaryExternal(w);showPanel('study');if(play)speak(w);event('word',word)}
 // Completed quiz rounds are idempotent and saved under the account and chapter
 // on which they started. They are client-reported learning scores, not exams.
 function quizAttempt(kind,total){
@@ -124,7 +124,45 @@ async function load(b,c,v='1',scroll=true){const found=books.find(x=>x.id===b);i
 function move(n){const b=info();if(chapter+n>=1&&chapter+n<=b.chapters)return load(book,chapter+n);const next=books[books.indexOf(b)+n];if(next)load(next.id,n>0?1:next.chapters)}
 function choose(r){if(active!==r){if(localQuizType==='advanced'||localQuizType==='cloze'){$('quizbox').replaceChildren();$('quizbox').onclick=null;localQuizType='';quizFinished=false;}$('word').replaceChildren();$('pronounce').hidden=$('save').hidden=true;word='';parentPhrase='';syncStudyActions()}active=r;markSection();document.querySelectorAll('.verse').forEach(e=>e.classList.toggle('selected',e.dataset.verse===active));updatePanelReference();persist();refreshTutor();}
 function row(){return rows.find(r=>r.n===active)}
-function showWord(w,play=true,fromPhrase=''){word=norm(w);parentPhrase=fromPhrase;const deep=notesAt(active).find(n=>norm(n.word)===word),phrase=phrasesAt(active).find(n=>norm(n.actual)===word);if(deep||phrase){showFocus(w,deep||phrase,play);return}const x=words.get(word);const ruleHit=studyWord(w)||(!x?(surfaceRule(w)||baseRule(w)):null);if(!deep&&ruleHit?.rule){showRuleWord(w,ruleHit,play);return}$('word').innerHTML=phraseBackButton()+phraseHeading(w)+morphology(w)+(x?'<p class="ipa">'+escape(x.ipa)+' · '+escape(x.pos)+'</p><div class="meaning">'+escape(x.meaning)+'</div>'+(deep?'<div class="lesson-tag">路加 '+chapter+':'+active+' · 预设精讲</div><h4>上下文词义</h4><p>'+escape(deep.context)+'</p><h4>近义词 / 用法辨析</h4><p>'+escape(deep.contrast)+'</p><h4>语法拆解</h4><p>'+escape(deep.grammar)+'</p>':'<h4>词汇库释义</h4><p>'+escape(x.detail||'')+'</p><p class="muted">来自已有词汇库，并非当前经文的专属讲解。</p>')+'<div class="example"><h4>日常英语例句</h4><p>'+escape(x.example)+'</p><p class="muted">'+escape(x.translation)+'</p><button data-example="'+escape(x.example)+'">🔊 朗读例句</button></div>':'<p class="muted">'+(WordForms.get(w).length?'已识别词形，更多词义可查原形词典。':'此词尚无内置精讲。可发音、收藏，或查询词典。')+'</p><a target="_blank" rel="noopener" href="https://dictionary.cambridge.org/dictionary/english/'+encodeURIComponent(WordForms.get(w).length===1?WordForms.get(w)[0].root.base:w)+'">Cambridge Dictionary</a>');$('pronounce').hidden=$('save').hidden=false;$('save').textContent=saved.includes(word)?'✓ 已收藏':'收藏单词';showPanel('study');if(play)speak(w);event('word',word)}
+let dictionaryCardSerial=0;
+function dictionaryContext(w){
+ if(typeof BibleDictionary==='undefined'||!BibleDictionary.valid(norm(w)))return null;
+ const match=row()?.en.find(v=>(v.text.match(/[A-Za-z]+(?:[’'][A-Za-z]+)?/g)||[]).some(t=>norm(t)===norm(w)));
+ return match?{word:w,book,chapter,verse_ref:String(match.n)}:null;
+}
+function wordCardAlive(ticket,w,b,c,v){
+ return dictionaryCardSerial===ticket&&word===norm(w)&&book===b&&chapter===c&&active===v;
+}
+function dictionaryExternal(w){
+ return typeof BibleDictionary!=='undefined'?BibleDictionary.cambridge(w):'<p><a target="_blank" rel="noopener" href="https://dictionary.cambridge.org/dictionary/english/'+encodeURIComponent(w)+'">Cambridge Dictionary</a></p>';
+}
+function showDictionaryWord(w,play){
+ const ticket=++dictionaryCardSerial,b=book,c=chapter,v=active;
+ const context=dictionaryContext(w);
+ const cn=row()?.cn.map(x=>x.text).join(' / ')||'';
+ const alive=()=>wordCardAlive(ticket,w,b,c,v);
+ const heading=phraseBackButton()+phraseHeading(w)+morphology(w);
+ $('word').innerHTML=heading+'<div id="dictionary-basic" aria-live="polite"><p class="muted">正在读取离线词典…</p></div>'+dictionaryExternal(w);
+ showPanel('study');if(play)speak(w);event('word',word);
+ if(typeof BibleDictionary==='undefined')return;
+ BibleDictionary.lookup(w).then(result=>{
+  if(!alive())return;
+  $('dictionary-basic').innerHTML=BibleDictionary.render(result,cn);
+  // Cache-only check must never start an AI call; the optional hook is installed by the API integration.
+  if(context&&typeof attachWordExplanation==='function')attachWordExplanation(context,alive);
+ }).catch(()=>{if(alive())$('dictionary-basic').innerHTML='<p class="muted">离线词典尚未缓存，请联网后重试。仍可发音、收藏或打开下方词典。</p>'});
+}
+function showWord(w,play=true,fromPhrase=''){
+ word=norm(w);parentPhrase=fromPhrase;++dictionaryCardSerial;
+ const deep=notesAt(active).find(n=>norm(n.word)===word),phrase=phrasesAt(active).find(n=>norm(n.actual)===word);
+ if(deep||phrase){showFocus(w,deep||phrase,play);return}
+ const x=words.get(word),ruleHit=studyWord(w)||(!x?(surfaceRule(w)||baseRule(w)):null);
+ if(ruleHit?.rule){showRuleWord(w,ruleHit,play);return}
+ if(!x){showDictionaryWord(w,play);return}
+ $('word').innerHTML=phraseBackButton()+phraseHeading(w)+morphology(w)+'<p class="ipa">'+escape(x.ipa)+' · '+escape(x.pos)+'</p><div class="meaning">'+escape(x.meaning)+'</div><h4>词汇库释义</h4><p>'+escape(x.detail||'')+'</p><p class="muted">来自已有词汇库，并非当前经文的专属讲解。</p>'+studyExample(x)+dictionaryExternal(w);
+ showPanel('study');if(play)speak(w);event('word',word);
+}
+
 $('chapter-lesson').onclick=e=>{if(e.target.id==='study-first'){if(studyAt(active).length)openStudy(active);else{const r=rows.find(x=>studyAt(x).length);if(r)openStudy(r.n)}return}const b=e.target.closest('[data-lesson]');if(b)openLesson(Number(b.dataset.lesson),true,b.dataset.focusWord||'')};
 $('word').onclick=e=>{const b=e.target.closest('[data-example]'),w=e.target.closest('[data-study-word]'),token=e.target.closest('[data-word]'),r=e.target.closest('[data-return-study]');if(b)speak(b.dataset.example);else if(w)showWord(w.dataset.studyWord,true,w.dataset.parentPhrase||'');else if(token)showWord(token.dataset.word);else if(r)openStudy(active)};
 $('book').onchange=async()=>{await load($('book').value,1,'1',false);$('chapter-picker').open=true};$('chapters').onclick=e=>{const b=e.target.closest('[data-ch]');if(b)load(book,Number(b.dataset.ch))};for(const id of ['prev','prev2'])$(id).onclick=()=>move(-1);$('next').onclick=()=>move(1);$('next2').onclick=completeAndNext;

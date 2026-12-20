@@ -139,15 +139,19 @@ def align_names(records, caps, tags):
         cn=tags.get((b,c,v),[])
         names=[normalize(w).removesuffix("'s") for w in words if normalize(w) in always and normalize(w).removesuffix("'s") not in ignore]
         for name in names:
-            if cn and name not in hints:hints[name]={"ref":f"{b} {c}:{v}","names":list(dict.fromkeys(cn))[:12],"zh":zh[:400]}
+            if (cn or zh) and name not in hints:hints[name]={"ref":f"{b} {c}:{v}","names":list(dict.fromkeys(cn))[:12],"zh":zh[:400]}
         if names and len(names)==len(cn):
             weight=3 if len(names)==1 else 1
             for name,meaning in zip(names,cn):votes[name][meaning]+=weight
     results={}
     for w,counter in votes.items():
         name,n=counter.most_common(1)[0]
-        if n>=2 and n/sum(counter.values())>=.75:
-            results[w]={"translation":name+"（圣经专名）","pos":"专名","source":"和合本专名标签自动对齐（待校对）","name_hint":hints.get(w)}
+        if n/sum(counter.values())>=.75:
+            # Single positional evidence is a possible corresponding name, not
+            # a verified translation. Keep it distinctly labelled in the UI/report.
+            results[w]={"translation":name+"（圣经专名）","pos":"专名",
+                        "source":"和合本专名标签自动对齐（待校对）",
+                        "candidate_name":n<2,"name_hint":hints.get(w)}
     return always, results, hints
 
 def build(root, source, license_file, names_file, overrides, out):
@@ -191,12 +195,14 @@ def build(root, source, license_file, names_file, overrides, out):
             uncovered.append(w);continue
         selected[w]=e
     context_only=sorted(w for w in caps if selected.get(w,{}).get("context_only"))
+    candidate_names=sorted(w for w in caps if selected.get(w,{}).get("candidate_name"))
     report={"surface_count":len(caps),"entries":len(selected),"chapters":chapters,"uncovered":len(uncovered),
             "uncovered_words":uncovered,"context_only":len(context_only),"context_only_words":context_only,
-            "translated_surfaces":len(caps)-len(uncovered)-len(context_only),
+            "candidate_names":len(candidate_names),"candidate_name_words":candidate_names,
+            "translated_surfaces":len(caps)-len(uncovered)-len(context_only)-len(candidate_names),
             "phonetic_surfaces":sum(bool(selected.get(w,{}).get("phonetic")) for w in caps)}
     if uncovered:
-        print(json.dumps(report,ensure_ascii=False))
+        print(json.dumps({k:v for k,v in report.items() if k not in {"context_only_words","candidate_name_words"}},ensure_ascii=False))
         raise ValueError("Uncovered non-name words; add verified overrides before publishing")
     out.mkdir(parents=True,exist_ok=True)
     files={}

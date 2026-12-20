@@ -124,3 +124,9 @@ footer details summary{cursor:pointer}
  .chapter-end .bottom{justify-content:flex-start}
  .chapter-end #next2{margin-left:auto}
 }
+
+#word .dict-lemma strong{font-size:inherit}
+#word .dict-context{border-left:3px solid var(--line);padding-left:10px}
+#word .dict-forms{margin:10px 0}#word .dict-forms summary{cursor:pointer;color:var(--accent)}
+.dict-forms dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}.dict-forms dd{margin:0;overflow-wrap:anywhere}
+#word .dict-external{font-size:13px;margin:14px 0;color:var(--muted)}
