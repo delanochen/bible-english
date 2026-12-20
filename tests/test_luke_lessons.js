@@ -70,6 +70,7 @@ book='GEN';active='1';rows=[{n:'1',en:[{n:'1',text:'Our work was in vain.'}],cn:
 assert(new Set(context.matNotes.map(n=>n.verse)).size>=25);
 assert(context.surfaces.includes('data-word="make her a public example"')&&context.surfaces.includes('data-word="put her away secretly"'));
 assert(context.matFocus.includes('本节重点精讲')&&context.matFocus.includes('make her a public example'));
+assert(context.matFocus.includes('verse-focus')&&context.matFocus.includes('字面拆解'));
 for(const label of ['字面拆解','上下文词义与翻译','现代英语怎么说','近义词','语法拆解','日常英语例句'])assert(context.matCard.includes(label),label);
 assert(context.matCard.includes('以警戒')&&context.matCard.includes('Cambridge'));
 assert(context.phraseCard.includes('通用用法，非经节专属审校')&&context.phraseCard.includes('徒劳'));
@@ -96,3 +97,9 @@ for(const n of luk5){
 vm.runInContext("book='LUK';chapter=5;globalThis.luk5Quiz=quizPool();",context);
 assert.equal(context.luk5Quiz.length,new Set(luk5.map(n=>n.word.toLowerCase().replace(/’/g,"'"))).size);
 console.log('PASS: all Luke 5 verses, flexible fields, focus rendering and quiz pool; actual card total '+all.length+'; source match '+(hasChapter5?'checked':'generated source absent'));
+
+vm.runInContext(`book='MAT';chapter=1;active='18';rows=[{n:'18',en:[{n:'18',text:'Mary was engaged to Joseph.'}],cn:[]}];draw();globalThis.unified=$('verses').innerHTML;globalThis.flex=focusCard({context:'实际含义',meaning:'测试',word:'test'});`,context);
+assert.equal((context.unified.match(/data-study="18"/g)||[]).length,1);
+assert(!context.unified.includes('data-lesson="18"'));
+assert(context.flex.includes('实际含义')&&!context.flex.includes('现代英语怎么说')&&!context.flex.includes('近义词')&&!context.flex.includes('日常英语例句'));
+console.log('PASS: single verse study entry and genuinely optional focused explanation fields.');
