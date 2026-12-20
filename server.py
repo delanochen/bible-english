@@ -121,7 +121,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path=="/api/config":
             with accounts.db() as c:
                 u=accounts.user(c,self.headers)
-                self.send_json({"ai":AI,"provider":tutor.PROVIDER,"model":MODEL if AI else None,"quota":management.ai_quota(c,u) if u and not u["must_change"] else None,"signup":management.signup(c),"version":"1.12.1"})
+                self.send_json({"ai":AI,"provider":tutor.PROVIDER,"model":MODEL if AI else None,"quota":management.ai_quota(c,u) if u and not u["must_change"] else None,"signup":management.signup(c),"version":"1.12.2"})
         elif path=="/health":
             with accounts.db() as c: c.execute("SELECT 1")
             self.send_json({"ok":True})

@@ -67,3 +67,19 @@ header{position:sticky;top:0;z-index:8}.catalog,.inspector{top:85px;max-height:c
  #panel{right:8px;bottom:calc(8px + var(--assistant-keyboard,0px));width:calc(100% - 16px);height:min(65dvh,600px);max-height:calc(var(--assistant-viewport,100dvh) - 16px);padding:10px 12px max(10px,env(safe-area-inset-bottom));gap:6px}
  #panel .assistant-tabs button{min-height:38px}
 }
+
+/* Phrase words remain individually selectable, without losing the phrase itself. */
+#panel #study-actions{flex:none;min-width:0;padding:0 0 6px;border-bottom:1px solid var(--line)}
+.study-action-row{display:flex;align-items:center;gap:6px;min-width:0}
+#study-target{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650;color:var(--accent)}
+#panel .study-action-row button{flex:none;margin:0;padding:7px 9px;min-height:38px;white-space:nowrap}
+#panel #save:not(:disabled){background:var(--accent);color:var(--paper);font-weight:650}
+#panel #study-save-status{margin:4px 0 0;color:var(--accent);font-size:12px;overflow-wrap:anywhere}
+#panel #study-save-status:empty{display:none}
+#word .phrase-heading{line-height:1.6}
+#word .focus-subword{display:inline;font:inherit;line-height:inherit;color:var(--accent);background:transparent;border:0;border-radius:3px;min-height:32px;margin:0;padding:1px 2px;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
+#word .focus-subword:hover,#word .focus-subword:focus-visible{background:var(--bg);outline:1px solid var(--accent)}
+#word .phrase-help{font-size:12px;margin:4px 0 8px}
+#word .phrase-parts{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0;font-size:15px}
+#word .phrase-parts .focus-subword{padding:3px 7px;border:1px solid var(--line);text-decoration:none}
+#word .phrase-back{display:block;font-size:13px;margin-bottom:7px}

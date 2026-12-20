@@ -1,4 +1,6 @@
-const VOCAB = `undertaken|/ˌʌndərˈteɪkən/|动词（过去分词）|着手、承担|undertake 比 start 正式，强调承担一项工作。have undertaken 是现在完成时。|undertake a project / carry out a task|We have undertaken a new project.|我们已着手一个新项目。
+const VOCAB = `sexually|/ˈsekʃuəli/|副词|在性方面；在性关系方面|由 sexual（性的）加 -ly 构成，修饰动词或形容词。马太福音 1:25 的 know someone sexually 指与某人发生性关系，不是普通的认识。|sexually active / sexually transmitted|The clinic provides information about sexually transmitted infections.|诊所提供有关性传播感染的信息。
+sexual|/ˈsekʃuəl/|形容词|性的；与性有关的|形容词 sexual 修饰名词；sexually 是副词。|sexual health / sexual relations|The class discusses sexual health.|这门课讨论性健康。
+undertaken|/ˌʌndərˈteɪkən/|动词（过去分词）|着手、承担|undertake 比 start 正式，强调承担一项工作。have undertaken 是现在完成时。|undertake a project / carry out a task|We have undertaken a new project.|我们已着手一个新项目。
 set in order|/set ɪn ˈɔrdər/|短语|整理、安排有序|set in order 强调把事物整理好，而 put in order 也可表达相近意思。|put things in order / in order to|Please set the records in order.|请把记录整理好。
 narrative|/ˈnærətɪv/|名词|叙事、记述|narrative 强调故事的叙述，account 强调事实的记述。|a personal narrative / an account of|She wrote a narrative about her life.|她写了关于自己人生的记述。
 concerning|/kənˈsɜrnɪŋ/|介词|关于|相当于 about 或 regarding；但 concerning 更正式。|questions concerning the plan|I have a question concerning your order.|我有一个关于您订单的问题。
