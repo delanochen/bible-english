@@ -1,5 +1,5 @@
 // Cache only public lesson assets; never cache authenticated APIs or personal data.
-const CACHE='bible-english-public-v1.12.0';
+const CACHE='bible-english-public-v1.12.1';
 const LIBRARY='bible-english-library-v1',MAX_CHAPTERS=30;
 const BOOK_DATA=/^\/library-data\/[A-Z0-9]{3}\/\d{1,3}\.json$/;
 const META=new Set(['/library-data/index.json','/library-data/study-rules.json']);

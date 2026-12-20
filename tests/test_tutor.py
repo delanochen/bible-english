@@ -10,6 +10,12 @@ class Tutor(unittest.TestCase):
         for malformed in ([{"role":"system","content":"secret"}], [{"role":"system","content":"secret"},{"role":"assistant","content":"x"}],"bad"):
             with self.assertRaises(ValueError):tutor.history_from(malformed)
         with self.assertRaises(ValueError):tutor.messages_for("ref","text","q",[] ,[])
+    def test_quiz_prompt_limits_each_turn_to_one_task(self):
+        prompt=tutor.messages_for("MAT 1:22","that it might be fulfilled","Start","quiz",[])[0]["content"]
+        self.assertIn("只要求完成一个动作",prompt)
+        self.assertIn("不复述整节经文",prompt)
+        self.assertIn("不要求另写几句解释理由",prompt)
+        self.assertIn("先不公布答案",prompt)
     def test_cloud_request_uses_server_key_and_never_browser_data(self):
         opener=MagicMock();response=opener.open.return_value.__enter__.return_value
         response.read.return_value=json.dumps({"choices":[{"message":{"content":"Your answer is natural."}}]}).encode()

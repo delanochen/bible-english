@@ -11,5 +11,30 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('ass
  assert.equal(ctx.newThread,undefined);assert.equal(node('tutor-messages').innerHTML,'');
  vm.runInContext(`globalThis.practice=makePractice({en:[{text:'a real verse'}],cn:[]},[{word:'word',meaning:'词义',context:'actual context'}],0);`,ctx);
  assert(ctx.practice.question.includes('word')&&!ctx.practice.answer.includes('undefined'));
- console.log('PASS: contextual multi-turn tutoring, safe rendering, separated verse history and flexible practice.');
+ // A quiz never sits above the AI conversation. Switching to AI and back
+ // retains the in-progress local question, and the two AI modes stay separate.
+ vm.runInContext("startLocalQuiz('original');$('quizbox').innerHTML='Question 3';",ctx);
+ assert(!node('quizbox').hidden&&node('tutor-section').hidden&&node('study-view').hidden);
+ vm.runInContext("gotoTutor('quiz')",ctx);
+ assert(node('quizbox').hidden&&!node('tutor-section').hidden&&!node('quiz-options').hidden);
+ assert(node('tutor-mode').hidden&&node('quiz-restart').hidden);
+ vm.runInContext("selectQuiz('original')",ctx);
+ assert.equal(node('quizbox').innerHTML,'Question 3');
+ assert(!node('quizbox').hidden&&node('tutor-section').hidden);
+ vm.runInContext("gotoTutor('dialogue')",ctx);
+ assert(node('quiz-options').hidden&&node('quizbox').hidden&&!node('tutor-mode').hidden&&!node('tutor-section').hidden);
+ vm.runInContext("showPanel('study')",ctx);
+ assert(!node('study-view').hidden&&node('quizbox').hidden&&node('tutor-section').hidden);
+ vm.runInContext("gotoTutor('quiz');request=async()=>({answer:'**One task** <script>unsafe</script>'});globalThis.start=()=>submitTutor('automatic starter',true)",ctx);
+ await ctx.start();
+ assert(!node('tutor-messages').innerHTML.includes('automatic starter'));
+ assert(node('tutor-messages').innerHTML.includes('<strong>One task</strong>'));
+ assert(!node('tutor-messages').innerHTML.includes('<script>'));
+ assert.equal(vm.runInContext("tutorHistory(tutorThread())[0].content",ctx),'automatic starter');
+ // Both reader entry points have exactly the same controls.
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ assert.equal(html,fs.readFileSync(path.join(root,'bible.html'),'utf8'));
+ for(const id of ['panel','tab-study','tab-quiz','tab-tutor','quiz-options','quizbox','tutor-section','tutor-messages','askform','close'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ assert(!html.includes('tutor-mode-hint')&&!html.includes('AI 英语老师</h3>'));
+ console.log('PASS: contextual tutoring, safe rendering, separate quiz/dialogue panes, preserved progress, and concise AI entry.');
 })().catch(e=>{console.error(e);process.exitCode=1});
