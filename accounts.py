@@ -40,6 +40,12 @@ def init():
         columns={row[1] for row in c.execute("PRAGMA table_info(events)")}
         for name,kind in (("book","TEXT"),("chapter","INTEGER"),("verse_ref","TEXT")):
             if name not in columns:c.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
+        c.execute("""CREATE TABLE IF NOT EXISTS quiz_attempts(
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          attempt_id TEXT NOT NULL,book TEXT NOT NULL,chapter INTEGER NOT NULL,
+          kind TEXT NOT NULL,correct INTEGER NOT NULL,total INTEGER NOT NULL,
+          created_at INTEGER NOT NULL,PRIMARY KEY(user_id,attempt_id))""")
+        c.execute("CREATE INDEX IF NOT EXISTS quiz_attempts_user_date ON quiz_attempts(user_id,created_at DESC)")
         import management
         management.init(c)
         c.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
@@ -146,9 +152,27 @@ def event(c,uid,p):
     else: seconds=0
     c.execute('INSERT INTO events(user_id,kind,verse,item,details,seconds,created_at,book,chapter,verse_ref) VALUES(?,?,?,?,?,?,?,?,?,?)',(uid,kind,verse,item,details,seconds,now(),book,chapter,verse_ref))
 
+def quiz_result(c,uid,p):
+    import reader
+    attempt,book,chapter,kind,correct,total=(p.get(k) for k in ("attempt_id","book","chapter","kind","correct","total"))
+    if not isinstance(attempt,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,80}',attempt) or not reader.valid(book,chapter) or kind not in ("lesson","original","cloze","legacy") or type(correct) is not int or type(total) is not int or not 0<=correct<=total<=200 or total<1:
+        raise ValueError("无效测验成绩")
+    c.execute("BEGIN IMMEDIATE")
+    record=(book,chapter,kind,correct,total)
+    existing=c.execute("SELECT book,chapter,kind,correct,total FROM quiz_attempts WHERE user_id=? AND attempt_id=?",(uid,attempt)).fetchone()
+    if existing:
+        if tuple(existing)!=record:raise ValueError("测验编号已存在")
+    else:c.execute("INSERT INTO quiz_attempts VALUES(?,?,?,?,?,?,?,?)",(uid,attempt,*record,now()))
+    return {"ok":True}
+
+def quiz_history(c,uid,limit=True):
+    sql="SELECT attempt_id,book,chapter,kind,correct,total,created_at FROM quiz_attempts WHERE user_id=? ORDER BY created_at DESC,rowid DESC"
+    if limit:sql+=" LIMIT 100"
+    return [dict(r) for r in c.execute(sql,(uid,))]
+
 def history(c,uid):
     rows=c.execute("SELECT kind,verse,item,details,seconds,created_at,book,chapter,verse_ref FROM events WHERE user_id=? AND kind!='time' ORDER BY id DESC LIMIT 100",(uid,)).fetchall()
     words=c.execute("SELECT item AS word,count(*) AS count FROM events WHERE user_id=? AND kind='word' GROUP BY item ORDER BY count DESC LIMIT 10",(uid,)).fetchall()
     total=c.execute('SELECT COALESCE(sum(seconds),0) FROM events WHERE user_id=?',(uid,)).fetchone()[0]
     dates=c.execute("SELECT DISTINCT date(created_at,'unixepoch') AS day FROM events WHERE user_id=? ORDER BY day DESC LIMIT 365",(uid,)).fetchall()
-    return {'recent':[dict(r) for r in rows],'words':[dict(r) for r in words],'totalSeconds':total,'activeDays':[r[0] for r in dates]}
+    return {'recent':[dict(r) for r in rows],'words':[dict(r) for r in words],'totalSeconds':total,'activeDays':[r[0] for r in dates],'quizResults':quiz_history(c,uid)}

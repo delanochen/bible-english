@@ -27,16 +27,34 @@ def match_rules(text,rules,limit):
 def segments(text):
     # Punctuation reading groups, not grammatical clause boundaries.
     return [p.strip() for p in re.findall(r'[^,;:!?.]+(?:[,;:!?.]+|$)|[,;:!?.]+',text) if p.strip()]
-def cloze(text,chapter_words,seed):
-    matches=list(WORDS.finditer(text))
-    if not matches:return None
+STOP=set("a an the and or but if then than that this these those there here when while where what who whom which whose how why of for to from in on at by with as into out upon over under after before is am are was were be been being do does did have has had shall will would can could may might must should not no yes it its he him his she her they them their we us our you your i me my all also very so now unto".split())
+def eligible(w):
+    return len(w)>=3 and w.casefold() not in STOP
+
+def cloze(text,chapter_words,seed,preferred=(),chapter_terms=()):
     rng=random.Random(seed)
-    pool=[m for m in matches if len(m.group())>=4] or matches
-    m=rng.choice(pool);answer=m.group()
-    distractors=[w for w in chapter_words if w.casefold()!=answer.casefold() and abs(len(w)-len(answer))<=3]
-    opts=[answer]+rng.sample(distractors,min(3,len(distractors)))
-    rng.shuffle(opts)
-    return {'prompt':text[:m.start()]+'_____'+text[m.end():],'answer':answer,'options':opts}
+    word_matches=[m for m in WORDS.finditer(text) if eligible(m.group())]
+    if not word_matches:return None
+    # Favor a genuine attested expression only if plausible alternatives exist.
+    expressions=[]
+    for term in preferred:
+        if not any(eligible(w) for w in WORDS.findall(term)):continue
+        m=re.search(r'(?<![A-Za-z])'+re.escape(term)+r'(?![A-Za-z])',text,re.I)
+        if m:expressions.append(m)
+    rng.shuffle(expressions);rng.shuffle(word_matches)
+    for m in expressions+word_matches:
+        answer=m.group();count=len(WORDS.findall(answer))
+        source=chapter_terms if count>1 else chapter_words
+        seen={answer.casefold()};distractors=[]
+        for w in source:
+            if not isinstance(w,str) or w.casefold() in seen or len(WORDS.findall(w))!=count or not any(eligible(x) for x in WORDS.findall(w)):continue
+            seen.add(w.casefold());distractors.append(w)
+        close=[w for w in distractors if abs(len(w)-len(answer))<=max(3,len(answer)//3)]
+        pool=close if len(close)>=3 else distractors
+        if not pool:continue
+        opts=[answer]+rng.sample(pool,min(3,len(pool)));rng.shuffle(opts)
+        return {'prompt':text[:m.start()]+'_____'+text[m.end():],'answer':answer,'options':opts}
+    return None
 def atomic_json(path,obj):
     tmp=path.with_suffix('.tmp')
     tmp.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
@@ -52,11 +70,13 @@ def build(root):
             path=root/b['id']/f'{ch}.json';data=json.loads(path.read_text())
             chapter_words=sorted({w.casefold() for r in data['en'] for w in WORDS.findall(r['text'])})
             study={}
+            matched={r['n']:match_rules(r['text'],vocab,4) for r in data['en']}
+            chapter_terms=sorted({actual for pairs in matched.values() for _,actual in pairs})
             for r in data['en']:
                 n,t=r['n'],r['text']
                 if not t.strip():continue
-                w=match_rules(t,vocab,4);g=match_rules(t,grammar,3)
-                q=cloze(t,chapter_words,f"{b['id']}:{ch}:{n}")
+                w=matched[n];g=match_rules(t,grammar,3)
+                q=cloze(t,chapter_words,f"{b['id']}:{ch}:{n}",[actual for _,actual in w],chapter_terms)
                 study[n]={'words':w,'grammar':g,'segments':segments(t),'quiz':q}
                 stats['verses']+=1;stats['lexical']+=bool(w);stats['grammar']+=bool(g);stats['cloze']+=bool(q)
                 for ref,actual in w+g:assert actual in t

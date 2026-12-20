@@ -60,6 +60,13 @@ class API(unittest.TestCase):
         self.assertEqual((h['book'],h['chapter'],h['verse_ref'],h['verse']),('GEN',3,'15',None))
         self.assertEqual(self.req('/api/event',{'kind':'visit','book':'GEN','chapter':3,'verse_ref':'99'},a)[0],400)
         self.assertEqual(self.req('/api/export',{},a)[1]['history'][-1]['verse_ref'],'15')
+        attempt={'attempt_id':'quiz-test-0001','book':'GEN','chapter':3,'kind':'lesson','correct':8,'total':10}
+        self.assertEqual(self.req('/api/quiz-result',attempt,a)[0],200)
+        self.assertEqual(self.req('/api/quiz-result',attempt,a)[0],200)
+        self.assertEqual(self.req('/api/quiz-result',{**attempt,'correct':9},a)[0],400)
+        self.assertEqual(len(self.req('/api/history',cookie=a)[1]['quizResults']),1)
+        self.assertEqual(self.req('/api/history',cookie=b)[1]['quizResults'],[])
+        self.assertEqual(self.req('/api/export',{},a)[1]['quizResults'][0]['correct'],8)
         self.assertEqual(self.req('/api/clear-history',{},a)[0],200)
         self.assertEqual(self.req('/api/history',cookie=a)[1]['recent'],[])
         self.assertEqual(self.req('/api/logout',{},a2)[0],200)

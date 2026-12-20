@@ -207,12 +207,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(result)
             except PermissionError as e: return self.send_json({"error":str(e)},403)
             except (ValueError,TypeError,sqlite3.IntegrityError) as e: return self.send_json({"error":str(e)},400)
-        if path in ("/api/progress","/api/event","/api/clear-history","/api/delete-account","/api/export"):
+        if path in ("/api/progress","/api/event","/api/quiz-result","/api/clear-history","/api/delete-account","/api/export"):
             try:
                 with accounts.db() as c:
                     if path=="/api/progress": result=accounts.patch(c,uid,payload)
                     elif path=="/api/event": accounts.event(c,uid,payload); result={"ok":True}
-                    elif path=="/api/clear-history": c.execute("DELETE FROM events WHERE user_id=?",(uid,)); result={"ok":True}
+                    elif path=="/api/quiz-result": result=accounts.quiz_result(c,uid,payload)
+                    elif path=="/api/clear-history": c.execute("DELETE FROM events WHERE user_id=?",(uid,)); c.execute("DELETE FROM quiz_attempts WHERE user_id=?",(uid,)); result={"ok":True}
                     elif path=="/api/delete-account":
                         if u["role"]=="owner": raise ValueError("超级管理员账号不可自助删除")
                         row=c.execute("SELECT salt,password FROM users WHERE id=?",(uid,)).fetchone()
@@ -221,7 +222,7 @@ class Handler(SimpleHTTPRequestHandler):
                         c.execute("DELETE FROM users WHERE id=?",(uid,)); result={"ok":True}
                     else:
                         rows=c.execute("SELECT kind,verse,item,details,seconds,created_at,book,chapter,verse_ref FROM events WHERE user_id=? ORDER BY id",(uid,)).fetchall()
-                        result={"version":2,"username":u["username"],"state":accounts.state(c,uid),"history":[dict(r) for r in rows],"library":reader.state(c,uid)}
+                        result={"version":2,"username":u["username"],"state":accounts.state(c,uid),"history":[dict(r) for r in rows],"library":reader.state(c,uid),"quizResults":accounts.quiz_history(c,uid,False)}
                 return self.send_json(result,cookie=self.session_cookie() if path=="/api/delete-account" else None)
             except ValueError as e: return self.send_json({"error":str(e)},400)
         if path!="/api/ask": return self.send_json({"error":"接口不存在"},404)
