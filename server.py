@@ -1,5 +1,5 @@
 """Bible English service: public lessons, private accounts and optional Ollama."""
-import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac, gzip, hashlib, io
+import json, os, re, threading, urllib.request, urllib.error, sqlite3, hmac, gzip, hashlib, io, ipaddress
 from functools import lru_cache
 import accounts, management, reader
 from pathlib import Path
@@ -12,6 +12,23 @@ BASE = os.getenv("OLLAMA_BASE_URL", "").rstrip("/")
 MODEL = os.getenv("OLLAMA_MODEL", "").strip()
 AI = bool(BASE and MODEL)
 LOCK = threading.BoundedSemaphore(1)
+def trusted_networks(value):
+    nets=[]
+    for item in value.split(","):
+        try:nets.append(ipaddress.ip_network(item.strip(),strict=False))
+        except ValueError:continue
+    return tuple(nets)
+
+PROXY_NETS=trusted_networks(os.getenv("BIBLE_TRUSTED_PROXY_CIDRS",""))
+
+def login_peer(peer,forwarded,networks=PROXY_NETS):
+    try:addr=ipaddress.ip_address(peer)
+    except ValueError:return peer
+    if any(addr.version==n.version and addr in n for n in networks):
+        try:return str(ipaddress.ip_address(forwarded.strip()))
+        except (ValueError,AttributeError):return None
+    return str(addr)
+
 TEXT_SUFFIXES={".html",".js",".css",".json",".webmanifest",".svg",".txt"}
 
 def gzip_allowed(header):
@@ -140,10 +157,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(payload,dict): raise ValueError()
         except (ValueError,TypeError): return self.send_json({"error":"请求格式错误"},400)
         if path in ("/api/login","/api/register"):
-            key=str(payload.get("username","")).lower()[:64]
-            # Rate-limit by user and peer (shared tunnel peer deliberately conservative).
-            peer=self.client_address[0]
-            if not accounts.allowed_attempt("user:"+key) or not accounts.allowed_attempt("peer:"+peer,100):
+            key=str(payload.get("username","")).strip().casefold()[:64]
+            # The forwarded IP is trusted only from explicitly configured proxy addresses.
+            peer=login_peer(self.client_address[0],self.headers.get("CF-Connecting-IP"))
+            if not accounts.allowed_attempt("user:"+key) or (peer is not None and not accounts.allowed_attempt("peer:"+peer,120)):
                 return self.send_json({"error":"尝试次数过多，请5分钟后重试"},429)
             try:
                 with accounts.db() as c:

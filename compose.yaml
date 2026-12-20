@@ -11,6 +11,7 @@ services:
       BIBLE_SIGNUP_CODE: "${BIBLE_SIGNUP_CODE:-}"
       BIBLE_COOKIE_SECURE: "${BIBLE_COOKIE_SECURE:-auto}"
       OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+      BIBLE_TRUSTED_PROXY_CIDRS: "${BIBLE_TRUSTED_PROXY_CIDRS:-}"
     volumes:
       - bible_data:/app/data
     extra_hosts:
