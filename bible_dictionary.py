@@ -46,4 +46,28 @@ def verify(root, full=False):
             raise ValueError("Missing dictionary artifact: " + name)
         if full and hashlib.sha256(p.read_bytes()).hexdigest() != digest:
             raise ValueError("Dictionary checksum mismatch: " + name)
+    if full:
+        words = set()
+        chapters = 0
+        for book in index["books"]:
+            for chapter in range(1, book["chapters"] + 1):
+                data = json.loads((root / book["id"] / (str(chapter) + ".json")).read_text(encoding="utf-8"))
+                for verse in data["en"]:
+                    words.update(map(normalize, tokens(verse["text"])))
+                chapters += 1
+        if chapters != manifest["chapters"] or len(words) != manifest["surface_count"]:
+            raise ValueError("Scripture corpus and dictionary counts do not match")
+        entries = {}
+        for letter in SHARDS:
+            for w, e in json.loads((directory / (letter + ".json")).read_text(encoding="utf-8")).items():
+                if not w.startswith(letter) or e.get("word") != w or not WORD.fullmatch(w):
+                    raise ValueError("Invalid dictionary key")
+                if not e.get("translation") and not e.get("context_only"):
+                    raise ValueError("Empty dictionary entry: " + w)
+                entries[w] = e
+        if words - entries.keys() or len(entries) != manifest["entries"]:
+            raise ValueError("Dictionary does not cover actual scripture tokens")
+        for e in entries.values():
+            if e.get("lemma") not in entries:
+                raise ValueError("Missing lemma for: " + e["word"])
     return manifest

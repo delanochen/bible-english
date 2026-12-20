@@ -121,7 +121,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path=="/api/config":
             with accounts.db() as c:
                 u=accounts.user(c,self.headers)
-                self.send_json({"ai":AI,"provider":tutor.PROVIDER,"model":MODEL if AI else None,"quota":management.ai_quota(c,u) if u and not u["must_change"] else None,"signup":management.signup(c),"version":"1.13.1"})
+                self.send_json({"ai":AI,"provider":tutor.PROVIDER,"model":MODEL if AI else None,"quota":management.ai_quota(c,u) if u and not u["must_change"] else None,"signup":management.signup(c),"version":"1.13.2"})
         elif path=="/health":
             with accounts.db() as c: c.execute("SELECT 1")
             self.send_json({"ok":True})
@@ -298,6 +298,12 @@ class Handler(SimpleHTTPRequestHandler):
             LOCK.release()
 
 if __name__ == "__main__":
+    if os.getenv("BIBLE_REQUIRE_DICTIONARY") == "1":
+        import bible_dictionary
+        try:
+            bible_dictionary.verify(reader.ROOT, full=True)
+        except (OSError, ValueError, KeyError) as e:
+            raise SystemExit("Missing or invalid Bible dictionary; run python3 scripts/build_bible_dict.py: "+str(e))
     accounts.init()
     with accounts.db() as c: reader.init(c)
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

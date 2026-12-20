@@ -18,12 +18,23 @@ cp .env.example .env
 chmod 600 .env
 python3 import_bible.py
 python3 build_study.py
+python3 scripts/build_bible_dict.py
+python3 scripts/build_bible_dict.py --verify-only
 docker compose up -d --build
 docker compose ps
 curl http://127.0.0.1:8088/health
 ```
 
 默认绑定 Debian 主机的 loopback（不占用 80/443，不直接暴露公网）。如果 8088 已被占用，可调整 .env 中 BIBLE_PORT；容器端口始终为 8080。健康接口应返回 {"ok":true}。可通过 SSH 端口转发本地浏览器访问，例如 ssh -L 8088:127.0.0.1:8088 用户名@Debian地址。
+
+## 全本离线词典与 AI 语境讲解（V1.13）
+
+- 查词顺序：手写上下文精讲／已有规则和通用词库 → 本地英汉词典（含词形原形）→ 可选 AI 本节讲解。内置规则不会被 AI 覆盖。
+- 构建使用 [ECDICT MIT 词典](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a) 的 CSV 和许可证，补充原创词条及公版和合本 USFM 专名标签；不使用授权范围不同的 lemma.en.txt。源版本和 SHA-256 固定在 `scripts/ecdict.lock.json`，下载与构建只使用 Python 标准库。若上游源更新导致校验失败，需审核后更新锁文件，不跳过校验。
+- 生成 26 份首字母 JSON，浏览器按需解析，PWA 在线安装时预缓存全部词典（不缓存私有 API）。全本实测 12,586 个不同词形、13,276 条含原形的词条，约 4.0 MB 原始、0.84 MB gzip。每个词形都有词卡；其中 801 个仅提供经文专名上下文，874 个是待校对候选专名，8,265 个词形有直接音标。不能把这些数字理解为所有专名已人工审校或都有音标。
+- 更新已有部署：保留已有 `site/library-data/`，运行 `python3 scripts/build_bible_dict.py`（默认缓存源于 `data/ecdict/`；可指定 `--source-dir`），然后 `python3 scripts/build_bible_dict.py --verify-only`、`docker compose up -d --build bible`。Docker 构建和启动都会验证生成物完整性、实际全本词形覆盖及哈希。不要把上游大 CSV 或 SQLite 用户库提交 Git。
+- `GET /api/word-explain?word=...&book=...&chapter=...&verse_ref=...` 只查 SQLite 全站共享缓存；`POST /api/word-explain` 只允许已登录账号请求实际经文中的单词。首次成功生成才消耗 1 次每日额度，缓存命中和失败不扣额度。请求使用原有 AI 配置、共享 3 并发限制和速率限制；模型只收到公开经文与词汇，不收到用户身份、历史或 API 密钥。回答严格校验 JSON，网页转义后显示。
+- 普通词典和词形匹配不需要联网 AI。首次安装或此前未下载的内容需要联网，离线模式不能生成新语境讲解。
 
 ## Cloudflare Tunnel：bible.prasinospower.com
 
@@ -143,7 +154,7 @@ docker compose --profile tunnel ps
 
 ## V1.6 全本圣经离线规则精读
 
-先运行 `python3 import_bible.py`（或使用已有经文），再运行 `python3 build_study.py`，然后重建 Docker。生成器在英语经文 JSON 中加入独立 `study` 字段，不改动英文或中文经文，保存每节的标点分组、原创词汇/搭配匹配、语法观察和原文填空。原始规则在 `study_rules.py`，没有接入第三方词典和 AI。统计写入 index.json，词汇规则和实际词形映射写入 study-rules.json。页面明确标为规则辅助精读，不代替人工上下文审校；未命中规则的经节只显示朗读分组、中文、查词提示和原文填空。原有路加人工精讲仍优先显示；没有声称全本逐节完成深度人工解释。
+先运行 `python3 import_bible.py`（或使用已有经文），再运行 `python3 build_study.py`，然后重建 Docker。生成器在英语经文 JSON 中加入独立 `study` 字段，不改动英文或中文经文，保存每节的标点分组、原创词汇/搭配匹配、语法观察和原文填空。原始规则在 `study_rules.py`，该规则生成器本身不使用第三方词典或 AI（查词词典及 AI 是独立功能）。统计写入 index.json，词汇规则和实际词形映射写入 study-rules.json。页面明确标为规则辅助精读，不代替人工上下文审校；未命中规则的经节只显示朗读分组、中文、查词提示和原文填空。原有路加人工精讲仍优先显示；没有声称全本逐节完成深度人工解释。
 
 ## V1.7 逐节精讲与声音设置
 
