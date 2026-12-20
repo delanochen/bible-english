@@ -1,4 +1,6 @@
-const VOCAB = `sexually|/ˈsekʃuəli/|副词|在性方面；在性关系方面|由 sexual（性的）加 -ly 构成，修饰动词或形容词。马太福音 1:25 的 know someone sexually 指与某人发生性关系，不是普通的认识。|sexually active / sexually transmitted|The clinic provides information about sexually transmitted infections.|诊所提供有关性传播感染的信息。
+const VOCAB = `wise men|/waɪz men/|名词短语（复数）|智者、有智慧的人；马太福音2章：东方博士（Magi）|wise 强调判断力和智慧。马太福音的东方博士是古代来访者，不是现代博士学位。一般语境不能把 wise men 都译成博士。|a wise man / the wise men / the Magi|Wise men listen before giving advice.|有智慧的人会先倾听，再给建议。
+wise man|/waɪz mæn/|名词短语（单数）|有智慧的人；智者|wise man 不是现代博士。wise 强调智慧和判断力，smart 或 clever 强调聪明；men 是 man 的复数。|a wise man / wise advice|My grandfather is a wise man.|我祖父是个有智慧的人。
+sexually|/ˈsekʃuəli/|副词|在性方面；在性关系方面|由 sexual（性的）加 -ly 构成，修饰动词或形容词。马太福音 1:25 的 know someone sexually 指与某人发生性关系，不是普通的认识。|sexually active / sexually transmitted|The clinic provides information about sexually transmitted infections.|诊所提供有关性传播感染的信息。
 sexual|/ˈsekʃuəl/|形容词|性的；与性有关的|形容词 sexual 修饰名词；sexually 是副词。|sexual health / sexual relations|The class discusses sexual health.|这门课讨论性健康。
 undertaken|/ˌʌndərˈteɪkən/|动词（过去分词）|着手、承担|undertake 比 start 正式，强调承担一项工作。have undertaken 是现在完成时。|undertake a project / carry out a task|We have undertaken a new project.|我们已着手一个新项目。
 set in order|/set ɪn ˈɔrdər/|短语|整理、安排有序|set in order 强调把事物整理好，而 put in order 也可表达相近意思。|put things in order / in order to|Please set the records in order.|请把记录整理好。

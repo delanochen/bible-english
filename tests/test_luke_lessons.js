@@ -103,3 +103,26 @@ assert.equal((context.unified.match(/data-study="18"/g)||[]).length,1);
 assert(!context.unified.includes('data-lesson="18"'));
 assert(context.flex.includes('实际含义')&&!context.flex.includes('现代英语怎么说')&&!context.flex.includes('近义词')&&!context.flex.includes('日常英语例句'));
 console.log('PASS: single verse study entry and genuinely optional focused explanation fields.');
+
+// Matthew 2: the full expression is primary, while elementary component
+// suggestions are suppressed even on cached chapter data produced by an older compiler.
+vm.runInContext(`
+book='MAT';chapter=2;active='1';books=[{id:'MAT',zh:'马太福音',en:'Matthew',chapters:28,testament:'NT'}];
+rows=[{n:'1',en:[{n:'1',text:'Now when Jesus was born in Bethlehem of Judea in the days of King Herod, behold, wise men from the east came to Jerusalem, saying,'}],cn:[]}];
+studyRules={vocab:[{label:'men',meaning:'人，男子'},{label:'days',meaning:'日，天'},{label:'came',meaning:'来'},{label:'behold',meaning:'看哪',form:'感叹词'}],grammar:[]};
+studyData={'1':{words:[[0,'men'],[1,'days'],[2,'came'],[3,'behold']],grammar:[],segments:[rows[0].en[0].text],quiz:null}};
+globalThis.magiTokens=tokens(rows[0].en[0].text,'1');
+openStudy('1');globalThis.magiStudy=$('word').innerHTML;
+showWord('wise men',false);globalThis.magiCard=$('word').innerHTML;
+globalThis.otherWise=PhraseFocus.matches('The wise man gives advice.')[0];
+globalThis.basicExamples=quizWords('men man days came behold');
+`,context);
+assert(context.magiTokens.includes('data-word="wise men"'));
+assert(context.magiStudy.includes('东方博士')&&context.magiStudy.includes('in the days of'));
+for(const w of ['men','days','came'])assert(!context.magiStudy.includes('class="study-word" data-study-word="'+w+'"'));
+assert(context.magiStudy.includes('data-study-word="behold"'));
+assert(context.magiCard.includes('Magi')&&context.magiCard.includes('不是现代获得博士学位的人')&&context.magiCard.includes('data-study-word="men"'));
+assert(context.otherWise.meaning.includes('有智慧的人'));
+assert.deepEqual(Array.from(context.basicExamples),['behold']);
+assert.deepEqual(Array.from(all.filter(n=>n.book==='MAT'&&n.chapter===2&&n.word==='wise men').map(n=>n.verse)),[1,7,16]);
+console.log('PASS: context-specific Magi, generic wise man, full phrase priority and suppression of easy standalone words.');

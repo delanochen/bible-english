@@ -24,12 +24,36 @@ def match_rules(text,rules,limit):
             out.append([i,m.group(0)])
             if len(out)>=limit:break
     return out
+# High-frequency words keep their dictionary entries, but do not take the
+# limited teaching slots away from more informative expressions.
+LOW_VALUE=set("man men woman women boy boys girl girls day days year years come came comes coming go goes went gone going".split())
+
+def match_vocab(text,rules,limit=4):
+    candidates=[]
+    for i,(pat,_) in enumerate(rules):
+        for m in pat.finditer(text):
+            term=m.group()
+            count=len(WORDS.findall(term))
+            if count==1 and term.casefold() in LOW_VALUE:
+                continue
+            candidates.append((count,i,m.start(),m.end(),term))
+    # Longer attested expressions outrank their contained single words,
+    # regardless of rule order; ties retain stable rule/source order.
+    candidates.sort(key=lambda x:(-x[0],x[1],x[2]))
+    out=[];spans=[];seen=set()
+    for count,i,start,end,term in candidates:
+        if term.casefold() in seen or any(start<e and end>s for s,e in spans):
+            continue
+        out.append([i,term]);spans.append((start,end));seen.add(term.casefold())
+        if len(out)>=limit:break
+    return out
+
 def segments(text):
     # Punctuation reading groups, not grammatical clause boundaries.
     return [p.strip() for p in re.findall(r'[^,;:!?.]+(?:[,;:!?.]+|$)|[,;:!?.]+',text) if p.strip()]
 STOP=set("a an the and or but if then than that this these those there here when while where what who whom which whose how why of for to from in on at by with as into out upon over under after before is am are was were be been being do does did have has had shall will would can could may might must should not no yes it its he him his she her they them their we us our you your i me my all also very so now unto".split())
 def eligible(w):
-    return len(w)>=3 and w.casefold() not in STOP
+    return len(w)>=3 and w.casefold() not in STOP and w.casefold() not in LOW_VALUE
 
 def cloze(text,chapter_words,seed,preferred=(),chapter_terms=()):
     rng=random.Random(seed)
@@ -41,8 +65,10 @@ def cloze(text,chapter_words,seed,preferred=(),chapter_terms=()):
         if not any(eligible(w) for w in WORDS.findall(term)):continue
         m=re.search(r'(?<![A-Za-z])'+re.escape(term)+r'(?![A-Za-z])',text,re.I)
         if m:expressions.append(m)
-    rng.shuffle(expressions);rng.shuffle(word_matches)
-    for m in expressions+word_matches:
+    phrases=[m for m in expressions if len(WORDS.findall(m.group()))>1]
+    singles=[m for m in expressions if len(WORDS.findall(m.group()))==1]
+    rng.shuffle(phrases);rng.shuffle(singles);rng.shuffle(word_matches)
+    for m in phrases+singles+word_matches:
         answer=m.group();count=len(WORDS.findall(answer))
         source=chapter_terms if count>1 else chapter_words
         seen={answer.casefold()};distractors=[]
@@ -63,14 +89,19 @@ def build(root):
     vocab=compile_rules(VOCAB,['label','form','meaning','contrast','example','translation'])
     grammar=compile_rules(GRAMMAR,['label','cue','example','translation'])
     idx=json.loads((root/'index.json').read_text())
+    # Preserve direct lookup for basic words even though they have no default card.
     surfaces={}
+    for w in sorted(LOW_VALUE):
+        for i,(pat,_) in enumerate(vocab):
+            if pat.fullmatch(w):
+                surfaces[w]=i;break
     stats={'books':len(idx['books']),'chapters':0,'verses':0,'lexical':0,'grammar':0,'cloze':0,'word_rules':len(vocab),'grammar_rules':len(grammar)}
     for b in idx['books']:
         for ch in range(1,b['chapters']+1):
             path=root/b['id']/f'{ch}.json';data=json.loads(path.read_text())
             chapter_words=sorted({w.casefold() for r in data['en'] for w in WORDS.findall(r['text'])})
             study={}
-            matched={r['n']:match_rules(r['text'],vocab,4) for r in data['en']}
+            matched={r['n']:match_vocab(r['text'],vocab,4) for r in data['en']}
             chapter_terms=sorted({actual for pairs in matched.values() for _,actual in pairs})
             for r in data['en']:
                 n,t=r['n'],r['text']

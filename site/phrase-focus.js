@@ -2,6 +2,13 @@
 // Matched surfaces come from the actual verse; meanings are candidates until reviewed in context.
 const PhraseFocus=(()=>{
  const rules=[
+ [/\bwise (?:man|men)\b/gi,'wise man / wise men','有智慧的人；智者、谋士','有智慧的人','wise 指经验、判断力和智慧。马太福音2章的 wise men 特指东方博士（Magi）；其他书卷可能只是智者或谋士。','','wise 强调智慧，smart 或 clever 强调聪明；PhD 是现代博士学位，并不是 wise man 的普通含义。','My grandfather is a wise man.','我祖父是个有智慧的人。'],
+ [/\bin the days of\b/gi,'in the days of','在……的时代；……在位期间','在某人的年代里','days 可以表示历史时期，而非具体的几天。','指君主在位时，也可说 during the reign of；其他场合可说 in the time of。','in three days 表三天后；for three days 表持续三天。','In the days of Queen Victoria, industry changed rapidly.','维多利亚女王时代，工业迅速发展。'],
+ [/\bchief priests?\b/gi,'chief priest / chief priests','祭司长','高级祭司','在圣经语境中指具有较高职权的祭司。','','priest 是祭司；pastor 是牧师；chief priests 不是一般的教会牧师。','The chief priests served in the temple.','祭司长在圣殿服事。'],
+ [/\bson of man\b/gi,'son of man','人子；人的儿子','人的儿子','福音书常作耶稣使用的称谓；其他书卷也可用来称呼人或指凡人。','','不能把每个 son of man 都理解成同一称谓，须看经文。','The Gospel uses the title Son of Man.','福音书使用“人子”这一称谓。'],
+ [/\b(?:man|men) of God\b/gi,'man of God','神人；属神的人','属神的人','可指事奉神或代表神的人，身份由具体经文确定。','','not merely a man，而是与神的关系相关的称呼。','The story describes a man of God.','这个故事描述了一位神人。'],
+ [/\bbring (?:me|him|her|us|them) word\b/gi,'bring someone word','给某人报信；把消息告诉某人','把消息带给某人','word 在此指消息而非单独一个词。','日常用 let someone know 或 report back。','bring someone a letter 指带信件；bring someone word 指通报消息。','Please let me know what you find.','请把你发现的情况告诉我。'],
+ [/\b(?:fall|falls|fell|fallen|falling) down\b/gi,'fall down','跌倒；俯伏、下拜','身体向下倒','可指意外摔倒，也可在敬拜、行礼语境中表示俯伏，须看上下文。','','fall down 本身不一定表示敬拜；worship 表敬拜。','He fell down on the slippery floor.','他在湿滑的地板上摔倒了。'],
  [/\b(?:make|makes|made|making) (?:an example of(?: (?:him|her|them|me|us|you))?|(?:him|her|them|me|us|you) a public example)\b/gi,'make an example of someone','以某人的处罚或公开示众警戒他人','使人成为一个例子','通常强调惩罚、警戒，有时在具体语境中涉及公开羞辱。不是树立好榜样。','现代常用 make an example of someone；若只表示公开羞辱，说 publicly shame someone。','set a good example 是树立好榜样；humiliate 是使人蒙羞。','They made an example of the rule breaker.','他们处罚了违反规定的人，以警戒其他人。'],
  [/\b(?:cast|casts|casting|drew|draw|draws|drawing) lots\b/gi,'cast / draw lots','抽签','投掷签或抽取签','lots 表示用来决定结果的签，而不是很多。','draw lots 是现代自然说法；cast lots 多见于历史、宗教叙述。','a lot of 表许多；lot 还可指一块地或命运。','We drew lots to decide who would go first.','我们抽签决定谁先来。'],
  [/\b(?:give|gives|gave|given|giving) birth to\b/gi,'give birth to','生育，产生','给予出生','用于生孩子，也可比喻产生新事物。','现代非常常用；have a baby 更口语。','be born 从出生者角度；conceive 表受孕。','The new technology gave birth to an industry.','这项新技术催生了一个行业。'],

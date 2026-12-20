@@ -213,7 +213,14 @@ VOCAB = r"""\b(in the beginning)\b|in the beginning|时间短语|在起初|at th
 \b(battle|battles|war|wars)\b|battle / war|名词|战斗／战争|battle 通常指一场战斗；war 指更长的战争。|The war lasted several years.|战争持续数年。
 \b(heartily|wholeheartedly)\b|heartily / wholeheartedly|副词|热诚地，全心地|sincerely 指真诚；wholeheartedly 指全心投入。|I wholeheartedly support the idea.|我全心支持这个想法。
 \b(poor|rich)\b|poor / rich|形容词|贫穷的／富有的|poor 也指质量差；rich 也指丰富；勿机械选义。|The charity helps poor families.|慈善机构帮助贫困家庭。
-\b(generations|generation)\b|generation|名词 /ˌdʒenəˈreɪʃən/|世代，一代人|ancestor 指祖先；descendant 指后代。|Three generations live in the same house.|三代人住在同一栋房子里。"""
+\b(generations|generation)\b|generation|名词 /ˌdʒenəˈreɪʃən/|世代，一代人|ancestor 指祖先；descendant 指后代。|Three generations live in the same house.|三代人住在同一栋房子里。
+\b(wise man|wise men)\b|wise man / wise men|名词短语|有智慧的人；智者、谋士|wise 指智慧和良好判断，不等于 smart（聪明）。马太福音2章特指来自东方的博士（Magi），不是现代博士学位。其他经文须按实际语境区别。|My grandfather is a wise man.|我祖父是个有智慧的人。
+\b(in the days of)\b|in the days of|时间搭配|在……的年代；……在位期间|days 此处可以表示一段历史时期，不是几天；during the reign of 适用于君主在位的语境。|Many changes took place in the days of Queen Victoria.|许多变化发生在维多利亚女王时代。
+\b(chief priest|chief priests)\b|chief priest / chief priests|宗教身份名词短语|祭司长|chief 表首要或高级；priest 是祭司。chief priests 指高级祭司群体，不等于现代普通牧师。|The chief priests served in the temple.|祭司长在圣殿服事。
+\b(son of man)\b|son of man|名词短语|人子；人的儿子|福音书常是耶稣使用的称谓；在其他书卷也可指凡人或对人的称呼，必须按语境区别。|The Gospel uses the title Son of Man.|福音书使用“人子”这一称谓。
+\b(man of God|men of God)\b|man of God|名词短语|神人；属神的人|这里不是简单的“男人”，而是对事奉神或代表神之人的称呼；具体身份按经文确定。|The story describes a man of God.|这个故事描述了一位神人。
+\b(bring me word|bring him word|bring her word|bring us word|bring them word)\b|bring someone word|动词搭配|把消息告诉某人；向某人报信|word 在这里指消息，不是一个单词；现代日常可说 let someone know 或 report back。|Please let me know what you find.|请把你发现的情况告诉我。
+\b(fall down|falls down|fell down|fallen down|falling down)\b|fall down|短语动词|跌倒；俯伏|字面可指摔倒；敬拜、行礼语境可指俯伏或下拜，不能在所有地方都译成摔跤。|He fell down on the slippery floor.|他在湿滑的地板上摔倒了。"""
 # pattern | label | teaching cue | example | Chinese
 GRAMMAR = r"""\b(?:shall|will)\s+(?:not\s+)?be\s+\w+(?:ed|en)\b|将来／情态被动|注意 shall/will + be + 过去分词；具体动词是否为被动需结合句意。|The report will be approved tomorrow.|报告明天将获得批准。
 \b(?:was|were|is|are|am|been|be)\s+(?:not\s+)?(?:called|given|made|sent|written|done|taken|seen|heard|known|born|built|opened|closed|destroyed|blessed|saved|forgiven|chosen|appointed|filled|raised|killed|judged|delivered|fulfilled|revealed|found|washed|baptized)\b|被动形式|be + 过去分词通常表示被动，也可能表示结果状态。辨认谁接受这个动作。|The door was opened by the guard.|门被保安打开了。

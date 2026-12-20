@@ -1,5 +1,5 @@
 import unittest
-from build_study import compile_rules,match_rules,segments,cloze
+from build_study import compile_rules,match_rules,match_vocab,segments,cloze
 from study_rules import VOCAB,GRAMMAR
 class Study(unittest.TestCase):
     def test_vocab(self):
@@ -9,6 +9,21 @@ class Study(unittest.TestCase):
         for text,expected in [('They cast lots.','cast lots'),('She gave birth to her son.','gave birth'),('In the beginning, God created the heavens and the earth.','In the beginning')]:
             matches=match_rules(text,rules,4)
             self.assertIn(expected,[s for _,s in matches])
+    def test_phrase_priority_filters_elementary_words(self):
+        rules=compile_rules(VOCAB,['label','form','meaning','contrast','example','translation'])
+        text="Now when Jesus was born in Bethlehem of Judea in the days of King Herod, behold, wise men from the east came to Jerusalem, saying,"
+        matched=[x for _,x in match_vocab(text,rules)]
+        self.assertIn("wise men",matched)
+        self.assertIn("in the days of",matched)
+        self.assertIn("behold",matched)
+        self.assertNotIn("men",matched)
+        self.assertNotIn("days",matched)
+        self.assertNotIn("came",matched)
+        self.assertEqual(match_vocab("The men came.",rules),[])
+        # A lookup still exists, even though the standalone word is not suggested.
+        self.assertTrue(any(p.fullmatch("men") for p,_ in rules))
+        q=cloze(text,["men","came","days","east","star"],"MAT:2:1",["wise men","behold"],["wise men","chief priests"])
+        self.assertEqual(q["answer"],"wise men")
     def test_grammar(self):
         rules=compile_rules(GRAMMAR,['label','cue','example','translation'])
         for _,r in rules:self.assertTrue(all(r.values()))
