@@ -8,14 +8,37 @@ const BibleVoice=(()=>{
   const voices=()=>list().sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));
   const selected=()=>voices().find(v=>v.voiceURI===pref.voice)||voices()[0];
   function stop(){generation++;if(engine)engine.cancel();current=null}
+  const letter=c=>/[A-Za-z]/.test(c||'');
+  // Keep contractions/possessives; drop decorative quotes that iOS may vocalize by name.
+  function speakable(input){
+    const src=String(input||'').replace(/["\u201C\u201D\u00AB\u00BB\u201E\u201F]/g,'');
+    let open=0,out='';
+    for(let i=0;i<src.length;i++){
+      const ch=src[i],prev=src[i-1],next=src[i+1];
+      if(ch!=="'"&&ch!=='\u2018'&&ch!=='\u2019'){out+=ch;continue}
+      if(letter(prev)&&letter(next)){out+=ch;continue}
+      const opening=ch==='\u2018'||((!prev||/[\s(\[{]/.test(prev))&&letter(next));
+      if(opening){open++;continue}
+      if(open){open--;continue}
+      if(letter(prev)&&!letter(next)){out+=ch;continue}
+    }
+    return out.replace(/\s+/g,' ').trim();
+  }
+  function speechParts(input){
+    const text=speakable(input);
+    // Keep closing brackets with the sentence so ). ] never become standalone utterances.
+    return (text.match(/[^.!?;]+(?:[.!?;]+[)\]}]*)?|[.!?;]+[)\]}]*/g)||[]).map(p=>p.trim()).filter(p=>/[A-Za-z0-9]/.test(p));
+  }
   function speak(input,report=()=>{}){
     if(!engine){report('此浏览器不支持设备语音朗读。');return}
     stop();const run=generation,v=selected();
-    const parts=String(input).trim().match(/[^.!?;]+[.!?;]*|[.!?;]+/g)||[];
+    const parts=speechParts(input);
     let i=0;
     function next(){
       if(run!==generation||i>=parts.length){if(run===generation)current=null;return}
-      const u=new SpeechSynthesisUtterance(parts[i++].trim());current=u;u.lang=v?.lang||'en-US';if(v)u.voice=v;u.rate=pref.rate;u.pitch=1;
+      const text=parts[i++];
+      if(!text){next();return}
+      const u=new SpeechSynthesisUtterance(text);current=u;u.lang=v?.lang||'en-US';if(v)u.voice=v;u.rate=pref.rate;u.pitch=1;
       u.onend=next;u.onerror=e=>{if(run===generation&&e.error!=='interrupted'&&e.error!=='canceled'){current=null;report('语音服务不可用，请在语音设置中更换声音。')}};
       engine.speak(u);
     }
