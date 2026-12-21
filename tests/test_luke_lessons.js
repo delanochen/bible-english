@@ -29,7 +29,7 @@ for(const n of all){
 }
 for(const n of entries){
  const r=context.validate(n.chapter,n.verse,n.word);
- assert(r.highlight.includes('lesson-token'));assert(r.card.includes('预设精讲'));assert(r.overview.includes(n.word));
+ if(vm.runInContext('isLowValueWord('+JSON.stringify(n.word)+')',context))assert(!r.highlight.includes('lesson-token')&&r.highlight.includes('data-word='));else assert(r.highlight.includes('lesson-token'));assert(r.card.includes('预设精讲'));assert(r.overview.includes(n.word));
 }
 console.log('PASS: unique cards, valid fields, reviewed chapter coverage, source and legacy rendering.');
 // Test non-Luke generated study material, preserving curated precedence.
@@ -52,8 +52,8 @@ book='MAT';chapter=1;active='18';rows=[{n:'18',en:[{n:'18',text:'Mary was engage
 showWord('engaged',false);globalThis.morphCard=$('word').innerHTML;globalThis.simpleTokens=tokens('and of the engaged', '18');
 `,context);
 assert(context.morphCard.includes('engaged → engage')&&context.morphCard.includes('订婚'));
-assert(!context.simpleTokens.includes('data-word="and"')&&!context.simpleTokens.includes('data-word="of"')&&context.simpleTokens.includes('data-word="engaged"'));
-console.log('PASS: Matthew 1:18 word form visible, simple words not selectable.');
+assert(context.simpleTokens.includes('class="token" data-word="and"')&&context.simpleTokens.includes('class="token" data-word="of"')&&context.simpleTokens.includes('data-word="engaged"'));
+console.log('PASS: Matthew 1:18 word form visible, simple words selectable without highlighting.');
 
 vm.runInContext(`book='LUK';chapter=1;active='1';rows=[{n:'1',en:[{n:'1',text:'Since many have undertaken'}],cn:[]}];studyData={};drawLesson();globalThis.firstChapter=$('chapter-lesson').innerHTML;globalThis.firstGrammar=originalGrammar('1');`,context);
 assert(context.firstChapter.includes('80 节')&&context.firstGrammar.includes('现在完成时'));

@@ -55,7 +55,7 @@ VOCAB = r"""\b(in the beginning)\b|in the beginning|时间短语|在起初|at th
 \b(unclean)\b|unclean|形容词 /ʌnˈkliːn/|不洁净的|dirty 通常是物理脏污；unclean 在律法语境可指礼仪不洁。|The water is not clean enough to drink.|这水不够干净，不能饮用。
 \b(purify|purified|purifying)\b|purify|动词 /ˈpjʊrəfaɪ/|净化，洁净|clean 泛指清洁；purify 强调去除杂质。|This filter purifies water.|这个过滤器净化水。
 \b(atone|atonement)\b|atone / atonement|动词或名词|赎罪，补偿|apologize 指道歉；make amends 指弥补过错。|He tried to make amends for his mistake.|他努力弥补自己的过错。
-\b(shepherd|shepherds)\b|shepherd|名词 /ˈʃepərd/|牧羊人|herder 指牧畜者；shepherd 专指牧羊人，也可比喻引导者。|The shepherd watched the flock.|牧羊人看守羊群。
+\b(shepherd|shepherds)\b|shepherd|名词或动词 /ˈʃepərd/|牧羊人；牧养、带领|作名词指牧羊人；作动词指牧养、照管、引导。|The shepherd watched the flock.|牧羊人看守羊群。
 \b(flock|flocks)\b|flock|名词 /flɑːk/|羊群，鸟群|herd 常指牛等大型动物群；flock 常用于羊、鸟。|A flock of birds flew overhead.|一群鸟从头顶飞过。
 \b(harvest|harvests|harvested)\b|harvest|名词或动词 /ˈhɑːrvəst/|收获，收割|reap 是收割或收获成果；crop 指作物。|Farmers harvest wheat in summer.|农民在夏天收割小麦。
 \b(sow|sows|sowed|sowing|sown)\b|sow|动词 /soʊ/|播种|plant 更泛指种植；sew 是缝纫，同音。|We sow seeds in spring.|我们春天播种。
@@ -199,7 +199,7 @@ VOCAB = r"""\b(in the beginning)\b|in the beginning|时间短语|在起初|at th
 \b(good|better|best)\b|good / better / best|形容词|好的；更好；最好|good 是原级，better 比较级，best 最高级。|This is a better solution.|这是更好的解决办法。
 \b(evil)\b|evil|名词或形容词 /ˈiːvəl/|邪恶的；恶|bad 泛指不好；evil 道德色彩更强。|The story contrasts good and evil.|故事对比善与恶。
 \b(great|greater|greatest)\b|great|形容词 /ɡreɪt/|伟大的，大的|big 偏大小；great 也可强调重要性。|It was a great honor.|这是一项莫大的荣誉。
-\b(little|less|least)\b|little / less / least|形容词或限定词|少的；更少；最少|little 可指小或少；few 接可数复数；less 常用于不可数。|We have little time left.|我们剩下的时间不多。
+\b(little|less|least)\b|little / less / least|形容词或限定词|少的；更少；最少、最小；地位最低的|little 可指小或少；least 也可指重要性、地位最低；数量与地位要结合上下文区分。|We have little time left.|我们剩下的时间不多。
 \b(many|more|most)\b|many / more / most|限定词等|许多；更多；最多|many 接可数复数；much 接不可数；more 两者均可。|Many people came to help.|许多人前来帮忙。
 \b(all|every|each)\b|all / every / each|限定词|全部；每一|all 可接复数；every/each 常接单数，each 强调个体。|Each student received a book.|每个学生收到一本书。
 \b(bread)\b|bread|名词 /bred/|面包，粮食|bread 通常不可数；a loaf of bread 指一条面包。|We bought some bread.|我们买了些面包。
@@ -220,7 +220,10 @@ VOCAB = r"""\b(in the beginning)\b|in the beginning|时间短语|在起初|at th
 \b(son of man)\b|son of man|名词短语|人子；人的儿子|福音书常是耶稣使用的称谓；在其他书卷也可指凡人或对人的称呼，必须按语境区别。|The Gospel uses the title Son of Man.|福音书使用“人子”这一称谓。
 \b(man of God|men of God)\b|man of God|名词短语|神人；属神的人|这里不是简单的“男人”，而是对事奉神或代表神之人的称呼；具体身份按经文确定。|The story describes a man of God.|这个故事描述了一位神人。
 \b(bring me word|bring him word|bring her word|bring us word|bring them word)\b|bring someone word|动词搭配|把消息告诉某人；向某人报信|word 在这里指消息，不是一个单词；现代日常可说 let someone know 或 report back。|Please let me know what you find.|请把你发现的情况告诉我。
-\b(fall down|falls down|fell down|fallen down|falling down)\b|fall down|短语动词|跌倒；俯伏|字面可指摔倒；敬拜、行礼语境可指俯伏或下拜，不能在所有地方都译成摔跤。|He fell down on the slippery floor.|他在湿滑的地板上摔倒了。"""
+\b(fall down|falls down|fell down|fallen down|falling down)\b|fall down|短语动词|跌倒；俯伏|字面可指摔倒；敬拜、行礼语境可指俯伏或下拜，不能在所有地方都译成摔跤。|He fell down on the slippery floor.|他在湿滑的地板上摔倒了。
+\b(in no way)\b|in no way|固定副词短语|绝不；丝毫不；决不是|not at all 强调完全否定；in no way 更郑重，放在句首时常需要倒装。|This in no way changes our agreement.|这丝毫不会改变我们的协议。
+\b(?:(?<=shall )|(?<=will )|(?<=to )|(?<=must )|(?<=can )|(?<=should ))shepherd\b|shepherd|动词 /ˈʃepərd/|牧养；带领、照管|shall shepherd 中 shepherd 是动词原形，不是牧羊人（名词）；可比喻引导、照顾一群人。|She shepherded the new team through the transition.|她带领新团队顺利度过过渡期。
+\b(prince|princes)\b|prince / princes|名词 /prɪns/；复数 princes /ˈprɪnsɪz/|王子；诸侯、首领、统治者|在历史和圣经语境中，prince 可指掌权的首领，未必是国王的儿子；现代常指王子。|The princes ruled different regions.|这些首领分别治理不同地区。"""
 # pattern | label | teaching cue | example | Chinese
 GRAMMAR = r"""\b(?:shall|will)\s+(?:not\s+)?be\s+\w+(?:ed|en)\b|将来／情态被动|注意 shall/will + be + 过去分词；具体动词是否为被动需结合句意。|The report will be approved tomorrow.|报告明天将获得批准。
 \b(?:was|were|is|are|am|been|be)\s+(?:not\s+)?(?:called|given|made|sent|written|done|taken|seen|heard|known|born|built|opened|closed|destroyed|blessed|saved|forgiven|chosen|appointed|filled|raised|killed|judged|delivered|fulfilled|revealed|found|washed|baptized)\b|被动形式|be + 过去分词通常表示被动，也可能表示结果状态。辨认谁接受这个动作。|The door was opened by the guard.|门被保安打开了。

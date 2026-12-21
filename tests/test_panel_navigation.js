@@ -1,0 +1,58 @@
+const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert');
+const root=path.join(__dirname,'../site'),nodes=new Map(),bodyClasses=new Set(),scrolls=[];
+const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,scrollTop:0,innerHTML:'',textContent:'',attributes:{},classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this.attributes[k]=v},querySelectorAll(){return[]},replaceChildren(){this.innerHTML=''}});return nodes.get(id)};
+const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],body:{style:{},classList:{add:k=>bodyClasses.add(k),remove:k=>bodyClasses.delete(k)}}},localStorage:{getItem:()=>null,setItem(){}},window:{scrollY:200,matchMedia:()=>({matches:true}),scrollTo:(x,y)=>scrolls.push(y)},clearTimeout,history:{replaceState(){}},fetch:()=>new Promise(()=>{}),console,URLSearchParams});
+for(const file of ['verses.js','lessons.js','vocab.js','luke-lessons.js','context-lessons.js','phrase-focus.js','word-forms.js','dictionary.js','reading-position.js','chapter-sections.js','bible.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+const run=s=>vm.runInContext(s,ctx);
+run(`book='MAT';chapter=2;active='6';books=[{id:'MAT',en:'Matthew',zh:'马太福音',chapters:28}];
+ const text='You Bethlehem, land of Judah, are in no way least among the princes of Judah; for out of you shall come a governor who shall shepherd my people, Israel.';
+ rows=[{n:'6',en:[{n:'6',text}],cn:[{n:'6',text:'犹大地的伯利恒啊！'}]}];
+ studyRules={vocab:[{label:'in no way',form:'短语',meaning:'绝不',contrast:'not at all',example:'In no way.',translation:'绝不。'},{label:'shepherd',form:'动词',meaning:'牧养、带领'},{label:'least',form:'最高级',meaning:'地位最低'},{label:'princes',form:'名词',meaning:'首领'},{label:'land',meaning:'土地'},{label:'people',meaning:'人们'},{label:'way',meaning:'道路'}],grammar:[],basic_words:['land','people','way','are','come','is','said','among']};
+ studyData={'6':{words:[[0,'in no way'],[1,'shepherd'],[2,'least'],[3,'princes'],[null,'governor','总督、统治者'],[4,'land'],[5,'people'],[6,'way']],grammar:[],quiz:null}};
+ readerReady=true;speak=()=>{};globalThis.markup=tokens(text,'6');
+ globalThis.state=()=>({word,active,panelOpen,panelView,depth:panelStack.length});
+ globalThis.verseClick=(selector,dataset)=>$('verses').onclick({target:{closest:s=>s==='[data-verse]'?{dataset:{verse:'6'}}:s===selector?{dataset}:null}});
+ globalThis.detailClick=(selector,dataset)=>$('word').onclick({target:{closest:s=>s===selector?{dataset}:null}});
+ `);
+for(const w of ['are','come','land','people','among'])assert(ctx.markup.includes('class="token" data-word="'+w+'"'),w);
+assert(ctx.markup.includes('data-word="in no way"'));
+for(const w of ['shepherd','least','princes','governor'])assert(ctx.markup.includes('class="token known" data-word="'+w+'"'),w);
+ctx.verseClick('[data-study]',{study:'6'});
+const studyHTML=node('word').innerHTML;
+for(const w of ['in no way','shepherd','least','princes','governor'])assert(studyHTML.includes('data-study-word="'+w+'"'),w);
+for(const w of ['land','people','way'])assert(!studyHTML.includes('data-study-word="'+w+'"'),w);
+assert(studyHTML.includes('总督、统治者'));
+assert.equal(node('close').attributes['aria-label'],'返回经文');
+node('study-view').scrollTop=640;
+ctx.detailClick('[data-study-word]',{studyWord:'shepherd'});
+assert.equal(ctx.state().word,'shepherd');assert.equal(ctx.state().depth,1);
+assert.equal(node('close').attributes['aria-label'],'返回精读');
+assert(node('word').innerHTML.includes('牧养'));
+node('close').onclick();
+assert.equal(ctx.state().word,'');assert.equal(ctx.state().active,'6');
+assert.equal(node('word').innerHTML,studyHTML);assert.equal(node('study-view').scrollTop,640);
+assert(bodyClasses.has('assistant-open'));
+node('close').onclick();assert(!ctx.state().panelOpen);assert(!bodyClasses.has('assistant-open'));assert.equal(scrolls.at(-1),200);
+// Direct manual lookup of a basic word opens a root card.
+ctx.verseClick('[data-word]',{word:'are'});
+assert.equal(ctx.state().word,'are');assert.equal(ctx.state().depth,0);assert.equal(node('close').attributes['aria-label'],'返回经文');
+node('close').onclick();assert(!ctx.state().panelOpen);
+// Word > floating AI > same word > same study > reading.
+ctx.verseClick('[data-study]',{study:'6'});node('study-view').scrollTop=352;
+ctx.detailClick('[data-word]',{word:'shepherd'});const wordHTML=node('word').innerHTML;
+node('study-view').scrollTop=90;node('ai-fab').onclick();
+assert.equal(ctx.state().panelView,'tutor');assert.equal(ctx.state().depth,2);assert.equal(node('close').attributes['aria-label'],'返回词卡');
+node('close').onclick();assert.equal(ctx.state().word,'shepherd');assert.equal(node('word').innerHTML,wordHTML);assert.equal(node('study-view').scrollTop,90);
+node('close').onclick();assert.equal(ctx.state().word,'');assert.equal(node('study-view').scrollTop,352);node('close').onclick();assert(!ctx.state().panelOpen);
+// A phrase can contain a basic word; that component is independently learnable.
+ctx.verseClick('[data-study]',{study:'6'});node('study-view').scrollTop=180;
+ctx.detailClick('[data-study-word]',{studyWord:'in no way'});node('study-view').scrollTop=55;
+ctx.detailClick('[data-study-word]',{studyWord:'way',parentPhrase:'in no way'});
+assert.equal(ctx.state().word,'way');assert.equal(ctx.state().depth,2);
+node('close').onclick();assert.equal(ctx.state().word,'in no way');assert.equal(node('study-view').scrollTop,55);
+node('close').onclick();assert.equal(ctx.state().word,'');assert.equal(node('study-view').scrollTop,180);
+node('close').onclick();assert(!ctx.state().panelOpen);
+// Changing verse invalidates stack rather than restoring a wrong passage.
+ctx.verseClick('[data-study]',{study:'6'});ctx.detailClick('[data-study-word]',{studyWord:'shepherd'});
+run("choose('7')");assert.equal(ctx.state().depth,0);assert(!ctx.state().panelOpen);
+console.log('PASS: recommendation highlights, unhighlighted manual lookup, complete study/word/phrase/AI back stack and saved scroll positions.');
