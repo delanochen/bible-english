@@ -1,12 +1,12 @@
 // Cache only public lesson assets; never cache authenticated APIs or personal data.
-const CACHE='bible-english-public-v1.13.3';
+const CACHE='bible-english-public-v1.13.4';
 const LIBRARY='bible-english-library-v3',MAX_CHAPTERS=30;
 const DICTIONARY=/^\/library-data\/dict\/[a-z]\.json$/;
 const DICT_FILES=[...'abcdefghijklmnopqrstuvwxyz'].map(l=>'/library-data/dict/'+l+'.json');
 DICT_FILES.push('/library-data/dict/manifest.json','/library-data/dict/LICENSE.txt');
 const BOOK_DATA=/^\/library-data\/[A-Z0-9]{3}\/\d{1,3}\.json$/;
 const META=new Set(['/library-data/index.json','/library-data/study-rules.json']);
-const ASSETS=['/','/index.html','/bible.html','/bible.css','/learning.html','/bible.js','/reading-position.js','/chapter-sections.js','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/context-lessons.js','/phrase-focus.js','/word-forms.js','/voice.js','/app.js','/app.js?v=1.13.3','/dictionary.js','/dictionary.js?v=1.13.3','/account.js','/account.js?v=1.13.3','/history-location.js','/manifest.webmanifest','/mark.svg','/bible.css?v=1.13.3','/bible.js?v=1.13.3','/vocab.js?v=1.13.3','/context-lessons.js?v=1.13.3','/phrase-focus.js?v=1.13.3'];
+const ASSETS=['/','/index.html','/bible.html','/bible.css','/learning.html','/bible.js','/reading-position.js','/chapter-sections.js','/style.css','/verses.js','/lessons.js','/vocab.js','/luke-lessons.js','/context-lessons.js','/phrase-focus.js','/word-forms.js','/voice.js','/voice.js?v=1.13.4','/app.js','/app.js?v=1.13.4','/dictionary.js','/dictionary.js?v=1.13.4','/account.js','/account.js?v=1.13.4','/history-location.js','/manifest.webmanifest','/mark.svg','/bible.css?v=1.13.4','/bible.js?v=1.13.4','/vocab.js?v=1.13.4','/context-lessons.js?v=1.13.4','/phrase-focus.js?v=1.13.4'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  await (await caches.open(CACHE)).addAll(ASSETS);
  const c=await caches.open(LIBRARY);await Promise.all([...META].map(p=>c.add(p).catch(()=>{})));
