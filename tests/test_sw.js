@@ -13,7 +13,18 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
  assert.equal(await request('/api/me'),null);assert.equal(await request('/library-data/LUK/5.json?private=1'),null);
  offline=false;for(let i=1;i<=35;i++)await request('/library-data/GEN/'+i+'.json');
  assert.equal([...store.keys()].filter(x=>x.includes('/library-data/')).length,30);
- const versioned=await request('/vocab.js?v=1.13.3');assert(versioned.ok);offline=true;assert.equal((await request('/vocab.js?v=1.13.3')).value,versioned.value);assert.equal(await request('/vocab.js?private=1'),null);assert.equal(await request('/api/me?v=1.13.3'),null);
+ const versioned=await request('/vocab.js?v=1.13.4');assert(versioned.ok);offline=true;assert.equal((await request('/vocab.js?v=1.13.4')).value,versioned.value);assert.equal(await request('/vocab.js?private=1'),null);assert.equal(await request('/api/me?v=1.13.4'),null);
+ offline=false;const voice=await request('/voice.js?v=1.13.4');assert(voice.ok);offline=true;assert.equal((await request('/voice.js?v=1.13.4')).value,voice.value);assert.equal(await request('/voice.js?private=1'),null);
+ const sw=fs.readFileSync(path.join(__dirname,'../site/sw.js'),'utf8');
+ assert(sw.includes("const CACHE='bible-english-public-v1.13.4'"));
+ assert(sw.includes("'/voice.js?v=1.13.4'"));
+ assert(!sw.includes('1.13.3'));
+ for(const page of ['index.html','bible.html','learning.html']){
+  const html=fs.readFileSync(path.join(__dirname,'../site',page),'utf8');
+  assert(html.includes('voice.js?v=1.13.4'),page+' should load versioned voice.js');
+  assert(!html.includes('1.13.3'),page+' still references 1.13.3');
+  assert(!/voice\.js["']/.test(html),page+' still loads unversioned voice.js');
+ }
  offline=false;const dict=await request('/library-data/dict/m.json');assert(dict.ok);offline=true;assert.equal((await request('/library-data/dict/m.json')).value,dict.value);
  assert.equal(await request('/library-data/dict/../secret.json'),null);assert.equal(await request('/api/word-explain?word=mourning'),null);
  console.log('PASS: versioned assets, offline chapter cache, stale-while-revalidate, 30-chapter eviction and no API cache.');
