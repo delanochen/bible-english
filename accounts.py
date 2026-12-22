@@ -6,7 +6,7 @@ from http.cookies import SimpleCookie
 
 DB = Path(os.getenv('BIBLE_DB_PATH','data/bible.sqlite3'))
 SIGNUP = os.getenv('BIBLE_SIGNUP_CODE','')
-DEFAULT = {'unit':0,'verse':1,'done':[],'saved':[],'answers':{},'showCN':True,'speed':.85,'fontSize':24,'theme':'system'}
+DEFAULT = {'unit':0,'verse':1,'done':[],'saved':[],'reviews':{},'answers':{},'showCN':True,'speed':.85,'fontSize':24,'theme':'system'}
 SESSION_AGE = 30*86400
 LOCK=threading.Lock()
 ATTEMPTS={}
@@ -121,6 +121,23 @@ def patch(c,uid,p):
             else: current.difference_update(entries)
         if len(current)>5000: raise ValueError('生词数量超过限制')
         s[k]=sorted(current)
+    reviews = p.get('reviews', {})
+    if not isinstance(reviews, dict) or len(reviews) > 5000:
+        raise ValueError('复习记录格式错误')
+    if reviews:
+        current = dict(s['reviews'])
+        for word, review in reviews.items():
+            if not 0 < len(word) <= 100 or not isinstance(review, dict):
+                raise ValueError('复习记录格式错误')
+            step, reviewed, due = (review.get(key) for key in ('step', 'reviewed', 'due'))
+            if not (all(type(value) is int for value in (step, reviewed, due))
+                    and -1 <= step <= 6 and 0 < reviewed < due <= 2**53 - 1):
+                raise ValueError('复习记录格式错误')
+            if reviewed > current.get(word, {}).get('reviewed', 0):
+                current[word] = {'step': step, 'reviewed': reviewed, 'due': due}
+        if len(current) > 5000:
+            raise ValueError('复习记录已达上限')
+        s['reviews'] = current
     answers=p.get('answers',{})
     if not isinstance(answers,dict): raise ValueError('测试格式错误')
     for k,v in answers.items():

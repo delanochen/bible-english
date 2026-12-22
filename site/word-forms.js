@@ -355,6 +355,7 @@ separate 分离
 serve 服事
 settle 定居
 share 分享
+shepherd 牧养，带领
 shout 喊叫
 sign 签署
 sin 犯罪

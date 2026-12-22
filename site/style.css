@@ -31,3 +31,18 @@ html[data-theme="dark"] .verse .en{color:var(--ink)}html[data-theme="dark"] .tok
 body[data-page="profile"] .account-layout{grid-template-columns:minmax(0,1fr);max-width:900px}
 body[data-page="profile"] #inspector:not(.open){display:none}
 @media(max-width:950px){.layout.account-layout{grid-template-columns:minmax(0,1fr)}}
+#word-search, #spelling-answer {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+#word-search { width: 100%; margin: 12px 0; }
+#spelling-answer { flex: 1 1 12rem; }
+#word-practice .controls { flex-wrap: wrap; margin-top: 12px; }
+#word-practice .example { margin: 12px 0; }
+#saved-list[hidden] { display: none; }
+#saved-list summary { cursor: pointer; font-weight: 700; }

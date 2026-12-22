@@ -43,6 +43,13 @@ class API(unittest.TestCase):
         self.assertEqual(self.req('/api/event',{'kind':'time','seconds':30},a)[0],200)
         self.assertEqual(self.req('/api/me',cookie=a)[1]['state']['saved'],['lot'])
         self.assertEqual(self.req('/api/me',cookie=b)[1]['state']['saved'],[])
+        self.assertEqual(self.req('/api/progress',cookie=a)[1]['reviews'],{})
+        review={'step':0,'reviewed':2000,'due':43202000}
+        self.assertEqual(self.req('/api/progress',{'reviews':{'lot':review}},a)[1]['reviews'],{'lot':review})
+        stale={'step':-1,'reviewed':1000,'due':301000}
+        self.assertEqual(self.req('/api/progress',{'reviews':{'lot':stale}},a)[1]['reviews'],{'lot':review})
+        self.assertEqual(self.req('/api/progress',{'reviews':{'lot':{'step':99}}},a)[0],400)
+        self.assertEqual(self.req('/api/progress',cookie=b)[1]['reviews'],{})
         self.assertEqual(self.req('/api/history',cookie=a)[1]['words'][0]['word'],'lot')
         self.assertEqual(self.req('/api/history',cookie=a)[1]['totalSeconds'],30)
         self.assertEqual(self.req('/api/history',cookie=b)[1]['recent'],[])
