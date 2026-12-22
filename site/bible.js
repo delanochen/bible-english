@@ -99,8 +99,74 @@ function quizAttempt(kind,total){
  return correct=>{if(done)return;done=true;if(book===context.book&&chapter===context.chapter){quizFinished=true;syncQuizFinish()}if(uid&&user?.id===uid&&!offlineRead)request('quiz-result',{...context,correct}).then(()=>note('测验成绩已保存')).catch(e=>note('成绩同步失败：'+e.message))};
 }
 const QUIZ_STOP=new Set('a an the and or but if then than that this these those there here when while where what who whom which whose how why of for to from in on at by with as into out upon over under after before is am are was were be been being do does did have has had shall will would can could may might must should not no yes it its he him his she her they them their we us our you your i me my all also very so now unto'.split(' '));
+function genealogySpans(text){
+ return [...text.matchAll(/\b[A-Z][a-z]+\s+(?:became|was|is)\s+(?:the\s+)?father of\s+[A-Z][a-z]+\b/g)];
+}
+function validCloze(q){
+ if(!q?.answer||!q.prompt?.includes('_____')||!Array.isArray(q.options))return false;
+ const answer=norm(q.answer);
+ if((!q.type&&!quizWords(answer).length)||!q.options.some(option=>norm(option)===answer)||
+    new Set(q.options.map(norm)).size<2)return false;
+ const at=q.prompt.indexOf('_____');
+ const full=q.prompt.replace('_____',()=>q.answer);
+ if(genealogySpans(full).some(m=>at<m.index+m[0].length&&m.index<at+q.answer.length))return false;
+ // A preposition can legitimately occur elsewhere in the sentence; the
+ // blank tests its role in this particular construction.
+ if(q.type==='介词')return true;
+ // The completed prompt must not already show the answer outside the blank.
+ const words=q.prompt.match(/[a-z]+(?:['’][a-z]+)?|_____/gi)||[];
+ const target=answer.match(/[a-z]+(?:'[a-z]+)?/g)||[];
+ return !words.some((_,i)=>target.every((w,j)=>words[i+j]&&norm(words[i+j])===w));
+}
+// Test specific constructions only when the original text attests them.
+const GRAMMAR_CLOZE=[
+ ['介词', /\bengaged (to)\b/i, ['with','in','for'], 'engaged to someone 表示和某人订婚；engaged in something 表示参与某事。', 'engaged-to'],
+ ['介词', /\bgive birth (to)\b/i, ['of','with','from'], 'give birth to + 孩子，表示生下孩子。', 'birth-to'],
+ ['介词', /\bsav(?:e|es|ed|ing)\s+(?:his people|them|us|you|me) (from)\b/i, ['to','by','with'], 'save somebody from something 表示拯救某人脱离某种困境。', 'save-from'],
+ ['介词', /\bat the time (of)\b/i, ['for','at','with'], 'at the time of 后接名词或名词短语。', 'time-of'],
+ ['动词变形', /\bwas (found) pregnant\b/i, ['find','finding','finds'], 'was + 过去分词 found 构成被动语态。pregnant 说明被发现时的状态。', 'find-passive'],
+ ['动词变形', /\bwho (had been) Uriah[’']s wife\b/i, ['has been','had being','have been'], 'had + 过去分词 been 构成过去完成时，说明她此前曾是乌利亚的妻子。', 'be-past-perfect'],
+ ['动词变形', /\bthat which is (conceived) in her\b/i, ['conceive','conceives','conceiving'], 'is + 过去分词 conceived 构成被动。', 'conceive-passive'],
+ ['关系从句', /\b(from whom was born) Jesus\b/i, ['from who was born','from whom did born','from whom has born'], '介词 from 后用宾格 whom，指马利亚；was born 是被动结构，主语 Jesus 后置。', 'relative-from-whom'],
+ ['目的或结果从句', /\b(that it might be fulfilled)\b/i, ['that it might fulfilled','that it might be fulfill','that might it be fulfilled'], 'that 引导目的或结果从句。might 后接原形 be，be 后接过去分词 fulfilled。', 'clause-fulfilled'],
+ ['关系从句', /\b(which was spoken) (?:by|through)\b/i, ['which was spoke','which did spoken','which has spoke'], 'which 引导关系从句；was spoken 是被动语态，spoken 是 speak 的过去分词。', 'relative-spoken']
+];
+function grammarCloze(text){
+ return GRAMMAR_CLOZE.flatMap(([type,pattern,alternatives,explanation,key])=>{
+  const m=text.match(pattern);
+  if(!m)return [];
+  const answer=m[1], at=m.index+m[0].indexOf(answer);
+  const q={type,key,answer,explanation,options:[answer,...alternatives],
+   prompt:text.slice(0,at)+'_____'+text.slice(at+answer.length)};
+  return validCloze(q)?[q]:[];
+ });
+}
+function clozeExplanation(q){
+ return q.explanation?'<p>'+escape(q.explanation)+'</p>':'';
+}
+function clozeInstruction(q){
+ return escape(q.type||'原文词汇')+' · 补全经文原句。';
+}
+function chapterClozeQuestions(data,limit=10,chapterRows=[]){
+ const seen=new Set();
+ const structured=chapterRows.flatMap(row=>row.en.flatMap(verse=>
+  grammarCloze(verse.text).map(quiz=>[String(verse.n ?? row.n),{quiz}])));
+ const fallback=Object.entries(data).filter(([,study])=>validCloze(study.quiz));
+ const verses=new Set();
+ return [...shuffle(structured),...shuffle(fallback)].filter(([verse,study])=>{
+  const answer=norm(study.quiz.answer);
+  const forms=WordForms.get(answer);
+  const key=study.quiz.key||(forms.length===1?forms[0].root.base:answer);
+  if(seen.has(key)||verses.has(verse))return false;
+  seen.add(key);
+  verses.add(verse);
+  return true;
+ }).slice(0,limit);
+}
 function quizWords(text){return (text.match(/[A-Za-z]+(?:[’'][A-Za-z]+)?/g)||[]).filter(w=>w.length>=3&&!QUIZ_STOP.has(w.toLowerCase())&&!WordForms.isaBasic(w)&&!isLowValueWord(w))}
 function makeQuickQuiz(text,chapterRows,focused){
+ const grammar=grammarCloze(text);
+ if(grammar.length)return shuffle(grammar)[0];
  const shortlist=[...new Set([...focused.map(n=>n.word),...PhraseFocus.matches(text).map(n=>n.actual)])].filter(w=>text.toLowerCase().includes(w.toLowerCase())&&quizWords(w).length);
  const words=[...new Map(quizWords(text).map(w=>[w.toLowerCase(),w])).values()];
  const all=[...new Map(chapterRows.flatMap(r=>r.en.flatMap(v=>quizWords(v.text))).map(w=>[w.toLowerCase(),w])).values()];
@@ -110,12 +176,13 @@ function makeQuickQuiz(text,chapterRows,focused){
   const others=[...new Map(source.filter(w=>w.toLowerCase()!==answer.toLowerCase()).map(w=>[w.toLowerCase(),w])).values()];
   if(!others.length)continue;
   const at=text.toLowerCase().indexOf(answer.toLowerCase());if(at<0)continue;
-  return {answer,prompt:text.slice(0,at)+'_____'+text.slice(at+answer.length),options:shuffle([answer,...shuffle(others).slice(0,3)])};
+  const q={answer,prompt:text.slice(0,at)+'_____'+text.slice(at+answer.length),options:shuffle([answer,...shuffle(others).slice(0,3)])};
+  if(validCloze(q))return q;
  }
  return null;
 }
-function runChapterStudyQuiz(){startLocalQuiz('original');const qs=shuffle(Object.entries(studyData).filter(([v,s])=>s.quiz&&s.quiz.options.length>1)).slice(0,10);if(!qs.length){$('quizbox').textContent='本章暂无足够的原文测试题。';return}let i=0,correct=0;const complete=quizAttempt('original',qs.length);function next(){$('quizbox').scrollTop=0;if(i>=qs.length){complete(correct);$('quizbox').innerHTML='<div class="meaning">原文测试：'+correct+' / '+qs.length+' 正确</div><p>建议重读答错的经节。</p>';$('quizbox').onclick=null;return}const [v,s]=qs[i],q=s.quiz;$('quizbox').innerHTML='<p>第 '+(i+1)+' / '+qs.length+' 题 · '+escape(info().zh)+' '+chapter+':'+escape(v)+'</p><p>选择实际经文中缺失的词。</p><p>'+escape(q.prompt)+'</p>'+shuffle(q.options).map(w=>'<button data-choice="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<div id="feedback" role="status"></div>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-choice]');if(!b)return;const ok=b.dataset.choice===q.answer;if(ok)correct++;$('quizbox').querySelectorAll('button').forEach(x=>x.disabled=true);$('feedback').innerHTML='<p>'+(ok?'正确！':'原文答案：'+escape(q.answer))+'</p><button id="next-study-quiz">'+(i+1===qs.length?'查看结果':'下一题')+'</button>';$('next-study-quiz').onclick=()=>{i++;next()};event('quiz',info().zh+' '+chapter+':'+v,ok?'原文填空正确':'原文填空错误',v)}}next()}
-function runStudyQuiz(verse){startLocalQuiz('cloze');const q=studyData[verse]?.quiz;if(!q||q.options.length<2){$('quizbox').textContent='本节暂无可生成的填空。';return}const complete=quizAttempt('cloze',1);$('quizbox').innerHTML='<p>原文记忆练习：请选择实际经文中缺失的词。</p><p>'+escape(q.prompt)+'</p>'+shuffle(q.options).map(w=>'<button data-choice="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<p id="feedback" role="status"></p>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-choice]');if(!b)return;const ok=b.dataset.choice===q.answer;$('feedback').textContent=ok?'正确！':'原文答案：'+q.answer;$('quizbox').querySelectorAll('button').forEach(z=>z.disabled=true);event('quiz',info().zh+' '+chapter+':'+verse,ok?'原文填空正确':'原文填空错误',verse);complete(ok?1:0)}}
+function runChapterStudyQuiz(){startLocalQuiz('original');const qs=chapterClozeQuestions(studyData,10,rows);if(!qs.length){$('quizbox').textContent='本章暂无足够的原文测试题。';return}let i=0,correct=0;const complete=quizAttempt('original',qs.length);function next(){$('quizbox').scrollTop=0;if(i>=qs.length){complete(correct);$('quizbox').innerHTML='<div class="meaning">原文测试：'+correct+' / '+qs.length+' 正确</div><p>建议重读答错的经节。</p>';$('quizbox').onclick=null;return}const [v,s]=qs[i],q=s.quiz;$('quizbox').innerHTML='<p>第 '+(i+1)+' / '+qs.length+' 题 · '+escape(info().zh)+' '+chapter+':'+escape(v)+'</p><p>'+clozeInstruction(q)+'</p><p>'+escape(q.prompt)+'</p>'+shuffle(q.options).map(w=>'<button data-choice="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<div id="feedback" role="status"></div>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-choice]');if(!b)return;const ok=b.dataset.choice===q.answer;if(ok)correct++;$('quizbox').querySelectorAll('button').forEach(x=>x.disabled=true);$('feedback').innerHTML='<p>'+(ok?'正确！':'原文答案：'+escape(q.answer))+'</p>'+clozeExplanation(q)+'<button id="next-study-quiz">'+(i+1===qs.length?'查看结果':'下一题')+'</button>';$('next-study-quiz').onclick=()=>{i++;next()};event('quiz',info().zh+' '+chapter+':'+v,ok?'原文填空正确':'原文填空错误',v)}}next()}
+function runStudyQuiz(verse){startLocalQuiz('cloze');const original=rows.flatMap(r=>r.en).find(v=>String(v.n)===String(verse));const q=shuffle(grammarCloze(original?.text||''))[0]||studyData[verse]?.quiz;if(!validCloze(q)){$('quizbox').textContent='本节暂无合适的原文填空。';return}const complete=quizAttempt('cloze',1);$('quizbox').innerHTML='<p>'+clozeInstruction(q)+'</p><p>'+escape(q.prompt)+'</p>'+shuffle(q.options).map(w=>'<button data-choice="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<p id="feedback" role="status"></p>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-choice]');if(!b)return;const ok=b.dataset.choice===q.answer;$('feedback').textContent=ok?'正确！':'原文答案：'+q.answer;if(q.explanation)$('feedback').append(document.createElement('br'),q.explanation);$('quizbox').querySelectorAll('button').forEach(z=>z.disabled=true);event('quiz',info().zh+' '+chapter+':'+verse,ok?'原文填空正确':'原文填空错误',verse);complete(ok?1:0)}}
 function norm(s){return s.toLowerCase().replace(/’/g,"'")}
 function tokens(t,v){
  const deepTerms=notesAt(v).map(n=>n.word),focusTerms=PhraseFocus.matches(t).map(x=>x.actual);
@@ -232,7 +299,7 @@ $('save').onclick=async()=>{
 };
 function originalQuiz(){if(typeof QUIZZES==='undefined')return;const qs=QUIZZES.map((q,i)=>({q,i})),answers={...(legacyState?.answers||{})};let pos=0;const complete=quizAttempt('legacy',qs.length);function next(){$('quizbox').scrollTop=0;if(pos>=qs.length){const correct=qs.filter(({q,i})=>answers[i]===q[3]).length;complete(correct);$('quizbox').innerHTML='<p>本章精讲测试：'+correct+' / '+qs.length+' 正确</p>';return}const {q,i}=qs[pos];$('quizbox').innerHTML='<p>第 '+(pos+1)+' / '+qs.length+' 题 · 1:'+q[0]+'</p><h4>'+escape(q[1])+'</h4>'+q[2].map((x,j)=>'<button data-old-choice="'+j+'">'+escape(x)+'</button>').join('')+'<div id="feedback"></div>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-old-choice]');if(!b)return;const answer=Number(b.dataset.oldChoice);answers[i]=answer;if(user)request('progress',{answers:{[i]:answer}}).catch(e=>note(e.message));else{try{const old=JSON.parse(localStorage.getItem('bible-english-v1')||'{}');old.answers={...old.answers,[i]:answer};localStorage.setItem('bible-english-v1',JSON.stringify(old))}catch{}}if(legacyState)legacyState.answers=answers;$('quizbox').querySelectorAll('button').forEach(b=>b.disabled=true);$('feedback').innerHTML='<p>'+(answer===q[3]?'正确！':'正确答案：'+escape(q[2][q[3]]))+'</p><p>'+escape(q[4])+'</p><button id="old-quiz-next">下一题</button>';$('old-quiz-next').onclick=()=>{pos++;next()};event('quiz','LUK 1:'+q[0],answer===q[3]?'正确':'错误',q[0])}}next()}
 function runLessonQuiz(){startLocalQuiz('lesson');if(originalGrammar('1')){originalQuiz();return}const pool=quizPool(),ns=shuffle(pool).slice(0,10);if(!ns.length)return;let i=0,correct=0;const complete=quizAttempt('lesson',ns.length);function next(){$('quizbox').scrollTop=0;if(i>=ns.length){complete(correct);$('quizbox').innerHTML='<div class="meaning">本章测试：'+correct+' / '+ns.length+' 正确</div><p>可以回到重点经文复习，再重新测试。</p>';return}const n=ns[i],options=shuffle([n.meaning,...shuffle([...new Set(pool.map(x=>x.meaning))].filter(m=>m!==n.meaning)).slice(0,3)]);$('quizbox').innerHTML='<p>第 '+(i+1)+' / '+ns.length+' 题 · '+escape(info()?.en||book)+' '+chapter+':'+n.verse+'</p><h4>'+escape(n.word)+'</h4><p>在该节经文中是什么意思？</p>'+options.map(x=>'<button data-meaning="'+escape(x)+'">'+escape(x)+'</button>').join('')+'<div id="feedback" role="status"></div>';$('quizbox').onclick=e=>{const b=e.target.closest('[data-meaning]');if(!b)return;const ok=b.dataset.meaning===n.meaning;if(ok)correct++;$('quizbox').querySelectorAll('button').forEach(x=>x.disabled=true);$('feedback').innerHTML='<p>'+ (ok?'正确！':'正确答案：'+escape(n.meaning))+'</p><p>'+escape(n.context)+'</p><button id="next-question">'+(i+1===ns.length?'查看结果':'下一题')+'</button>';event('quiz',(info()?.en||book)+' '+chapter+':'+n.verse+' · '+n.word,ok?'正确':'错误',n.verse);$('next-question').onclick=()=>{i++;next()}}}next()};
-function runQuickQuiz(){startLocalQuiz('cloze');const text=row()?.en.map(v=>v.text).join(' ')||'',q=makeQuickQuiz(text,rows,notesAt(active));if(!q){$('quizbox').textContent='本节暂无合适的实词或词组填空题。';return}const complete=quizAttempt('cloze',1);$('quizbox').innerHTML='<p>'+escape(q.prompt)+'</p>'+q.options.map(w=>'<button data-option="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<p id="feedback"></p>';$('quizbox').onclick=e=>{if(!e.target.dataset.option)return;const ok=e.target.dataset.option===q.answer;$('feedback').textContent=ok?'回答正确！':'正确答案：'+q.answer;event('quiz',info().zh+' '+chapter+':'+active,ok?'正确':'错误');$('quizbox').querySelectorAll('button').forEach(b=>b.disabled=true);complete(ok?1:0)}};
+function runQuickQuiz(){startLocalQuiz('cloze');const text=row()?.en.map(v=>v.text).join(' ')||'',q=makeQuickQuiz(text,rows,notesAt(active));if(!q){$('quizbox').textContent='本节暂无合适的实词或词组填空题。';return}const complete=quizAttempt('cloze',1);$('quizbox').innerHTML='<p>'+clozeInstruction(q)+'</p><p>'+escape(q.prompt)+'</p>'+shuffle(q.options).map(w=>'<button data-option="'+escape(w)+'">'+escape(w)+'</button>').join('')+'<p id="feedback"></p>';$('quizbox').onclick=e=>{if(!e.target.dataset.option)return;const ok=e.target.dataset.option===q.answer;$('feedback').textContent=ok?'回答正确！':'正确答案：'+q.answer;if(q.explanation)$('feedback').append(document.createElement('br'),q.explanation);event('quiz',info().zh+' '+chapter+':'+active,ok?'正确':'错误');$('quizbox').querySelectorAll('button').forEach(b=>b.disabled=true);complete(ok?1:0)}};
 // Per-verse, per-mode tutoring: conversation stays in this page session.
 // Only bounded recent pairs are transmitted, never usernames or account records.
 const TUTOR_MODES={explain:{starter:'请简洁讲解本节最值得学习的英语表达。'},dialogue:{starter:'请开始一段结合本节英文表达的情景对话，一次只问一个问题。'},quiz:{starter:'请出一道中等偏难的开放式英语题，一次只要求完成一个任务，等我回答，不要公布答案。'}};

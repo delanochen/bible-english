@@ -57,8 +57,27 @@ function renderSavedEntries() {
 
 function dueCards() {
   const now = Date.now();
-  return practiceDeck.filter(c => (reviewFor(c.word)?.due ?? 0) <= now)
+  return practiceDeck.filter(c => reviewFor(c.word)?.due <= now)
     .sort((a, b) => (reviewFor(a.word)?.due ?? now) - (reviewFor(b.word)?.due ?? now));
+}
+
+function newCards() {
+  return practiceDeck.filter(card => !reviewFor(card.word));
+}
+
+function renderNewWord(card) {
+  const forms = WordForms.get(card.word).find(hit => hit.root.base === card.word)?.root;
+  const variants = forms ? [...new Set([forms.third, forms.past, forms.part, forms.ing]
+    .flatMap(value => value.split(',')))].filter(word => word !== card.word) :
+    card.sources.filter(word => VocabularyPractice.normalize(word) !== card.word);
+  const note = getWord(card.word) || getWord(card.sources[0]);
+  return '<div class="example"><div class="row"><strong>' + esc(card.word) + '</strong>' +
+    '<button data-say="' + esc(card.word) + '">🔊 听发音</button></div>' +
+    '<p>' + esc(card.meaning || '听发音，记住这个词的拼写。') + '</p>' +
+    (variants.length ? '<p>常见词形：' + esc(variants.join(' · ')) + '</p>' : '') +
+    (note?.example ? '<p>' + esc(note.example) + '</p>' : '') +
+    (note?.example && note.translation ? '<p class="subtle">' + esc(note.translation) + '</p>' : '') +
+    '</div><button class="primary" data-practice="spell">记好了，开始拼写</button>';
 }
 
 function renderPractice(focus = false) {
@@ -68,13 +87,14 @@ function renderPractice(focus = false) {
   const card = round?.cards[round.index];
   $('#saved-list').hidden = Boolean(card);
   const due = dueCards();
+  const fresh = newCards();
   if (card) {
     const feedback = round.feedback;
     const hint = card.meaning.replace(/[a-z]+(?:['’][a-z]+)?/gi, token =>
       card.word.split(' ').includes(token.toLowerCase()) ? '…' : token);
-    el.innerHTML = '<div class="row"><h2>拼写练习</h2><button type="button" data-practice="stop">结束本轮</button></div>' +
+    el.innerHTML = '<div class="row"><h2>' + (round.preview ? '学习新词' : card.retry ? '错词重拼' : '拼写练习') + '</h2><button type="button" data-practice="stop">结束本轮</button></div>' +
       '<p class="subtle">第 ' + (round.index + 1) + ' / ' + round.cards.length + ' 题</p>' +
-      (feedback ? '<div class="example" role="status"><strong>' + (feedback.correct ? '拼写正确' : '正确拼写：' + esc(card.word)) +
+      (round.preview ? renderNewWord(card) : feedback ? '<div class="example" role="status"><strong>' + (feedback.correct ? '拼写正确' : '正确拼写：' + esc(card.word)) +
         '</strong>' + (feedback.typed && !feedback.correct ? '<p>你写的是 ' + esc(feedback.typed) + '</p>' : '') +
         '<p>' + esc(card.meaning) + '</p><p>' + esc(feedback.schedule) + '</p></div>' +
         '<div class="controls"><button data-say="' + esc(card.word) + '">🔊 听发音</button>' +
@@ -86,31 +106,37 @@ function renderPractice(focus = false) {
         '<button type="submit" class="primary">检查拼写</button>' +
         '<button type="button" data-practice="skip">想不起来</button></div></form>');
   } else {
-    const completed = round ? '<p role="status">本轮完成。首次拼对 ' + round.correct + ' / ' + round.cards.length + ' 题。</p>' : '';
+    const completed = round ? '<p role="status">本轮完成。首次拼对 ' + round.correct + ' / ' + round.total + ' 个 · 重拼后答对 ' + round.corrected + ' 个 · 还需练习 ' + round.remaining + ' 个。</p>' : '';
     const next = practiceDeck.map(c => reviewFor(c.word)?.due).filter(t => t > Date.now()).sort((a,b) => a-b)[0];
     el.innerHTML = '<h2>间隔复习</h2>' + completed +
       '<p>' + (practiceLoading ? '正在准备练习…' : '待复习 ' + due.length + ' 个' +
         (!due.length && next ? ' · 下次复习 ' + esc(new Date(next).toLocaleString('zh-CN')) : '')) + '</p>' +
       '<div class="controls"><button class="primary" data-practice="due"' + (!due.length ? ' disabled' : '') +
-      '>开始到期复习</button><button data-practice="extra"' + (!practiceDeck.length ? ' disabled' : '') +
+      '>开始到期复习</button><button data-practice="new"' + (!fresh.length ? ' disabled' : '') +
+      '>学习新词（' + Math.min(fresh.length, 5) + ' / ' + fresh.length + '）</button><button data-practice="extra"' + (!practiceDeck.length ? ' disabled' : '') +
       '>自由练习</button></div>';
   }
-  if (focus) el.querySelector('#spelling-answer, [data-practice="next"], [data-practice="due"]:enabled, [data-practice="extra"]:enabled')?.focus();
+  if (focus) el.querySelector('#spelling-answer, [data-practice="next"], [data-practice="spell"], [data-practice="new"]:enabled, [data-practice="due"]:enabled, [data-practice="extra"]:enabled')?.focus();
 }
 
 function checkSpelling(typed) {
   const round = practiceRound;
   const card = round?.cards[round.index];
-  if (!card || round.feedback) return;
+  if (!card || round.preview || round.feedback) return;
   const correct = Boolean(typed) && VocabularyPractice.normalize(typed) === card.word;
-  if (correct) round.correct++;
+  VocabularyPractice.attempt(round, correct);
   let schedule = '自由练习不影响复习计划。';
-  if (round.scheduled) {
+  if (round.mode !== 'extra' && !card.retry) {
     const review = VocabularyPractice.grade(reviewFor(card.word), correct);
     state.reviews = {...state.reviews, [card.word]:review};
     persist();
     recordEvent('review', state.verse, card.word, correct ? '拼写正确' : '需要重练');
-    schedule = correct ? '下次复习 ' + new Date(review.due).toLocaleString('zh-CN') : '5 分钟后加入待复习。';
+    schedule = correct ? '下次复习 ' + new Date(review.due).toLocaleString('zh-CN') : '本轮还会再拼一次，5 分钟后加入待复习。';
+  }
+  if (card.retry && round.mode !== 'extra') {
+    schedule = '下次复习 ' + new Date(reviewFor(card.word).due).toLocaleString('zh-CN');
+  } else if (!correct && !card.retry && round.mode === 'extra') {
+    schedule = '本轮还会再拼一次。';
   }
   round.feedback = {correct, typed, schedule};
   renderSavedEntries();
@@ -143,22 +169,27 @@ document.addEventListener('click', e => {
     return;
   }
   switch (button.dataset.practice) {
+    case 'new':
     case 'due':
     case 'extra': {
-      const scheduled = button.dataset.practice === 'due';
-      const pool = scheduled ? dueCards() : [...practiceDeck];
-      if (!scheduled) {
+      const mode = button.dataset.practice;
+      const pool = mode === 'due' ? dueCards() : mode === 'new' ? newCards() : [...practiceDeck];
+      if (mode === 'extra') {
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [pool[i], pool[j]] = [pool[j], pool[i]];
         }
       }
-      const cards = pool.slice(0, 20);
+      const cards = pool.slice(0, mode === 'new' ? 5 : 20);
       if (!cards.length) return;
-      practiceRound = {cards, scheduled, index:0, correct:0, feedback:null};
+      practiceRound = VocabularyPractice.startRound(cards, mode);
       $('#saved-list').open = false;
       break;
     }
+    case 'spell':
+      if (!practiceRound?.preview) return;
+      practiceRound.preview = false;
+      break;
     case 'stop':
       practiceRound = null;
       break;
@@ -166,6 +197,7 @@ document.addEventListener('click', e => {
       if (!practiceRound?.feedback) return;
       practiceRound.index++;
       practiceRound.feedback = null;
+      practiceRound.preview = practiceRound.mode === 'new' && practiceRound.cards[practiceRound.index]?.retry === false;
       break;
     case 'skip':
       checkSpelling('');

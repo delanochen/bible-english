@@ -137,10 +137,12 @@ STOP=set("a an the and or but if then than that this these those there here when
 def eligible(w,basic=LOW_VALUE | STOP):
     return len(w)>=3 and normalize(w) not in basic
 
-def cloze(text,chapter_words,seed,preferred=(),chapter_terms=(),basic=LOW_VALUE | STOP):
+GENEALOGY = re.compile(r"\b[A-Z][a-z]+\s+(?:became|was|is)\s+(?:the\s+)?father of\s+[A-Z][a-z]+\b")
+
+def cloze(text,chapter_words,seed,preferred=(),chapter_terms=(),basic=LOW_VALUE | STOP,lowercase=None):
     rng=random.Random(seed)
     word_matches=[m for m in WORDS.finditer(text) if eligible(m.group(),basic)]
-    if not word_matches:return None
+    genealogy = list(GENEALOGY.finditer(text))
     # Favor a genuine attested expression only if plausible alternatives exist.
     expressions=[]
     for term in preferred:
@@ -152,6 +154,15 @@ def cloze(text,chapter_words,seed,preferred=(),chapter_terms=(),basic=LOW_VALUE 
     rng.shuffle(phrases);rng.shuffle(singles);rng.shuffle(word_matches)
     for m in phrases+singles+word_matches:
         answer=m.group();count=len(WORDS.findall(answer))
+        if any(m.start() < span.end() and span.start() < m.end() for span in genealogy):
+            continue
+        if count == 1 and lowercase is not None and answer[0].isupper() and normalize(answer) not in lowercase:
+            continue
+        if not any(eligible(w,basic) for w in WORDS.findall(answer)):
+            continue
+        pattern = r"(?<![\w'’])" + re.escape(answer) + r"(?![\w'’])"
+        if re.search(pattern, text[:m.start()] + "_____" + text[m.end():], re.I):
+            continue
         source=chapter_terms if count>1 else chapter_words
         seen={answer.casefold()};distractors=[]
         for w in source:
@@ -200,7 +211,7 @@ def build(root):
                 n,t=r['n'],r['text']
                 if not t.strip():continue
                 w=matched[n];g=match_rules(t,grammar,3)
-                q=cloze(t,chapter_words,f"{b['id']}:{ch}:{n}",[pair[1] for pair in w],chapter_terms,basic)
+                q=cloze(t,chapter_words,f"{b['id']}:{ch}:{n}",[pair[1] for pair in w],chapter_terms,basic,lowercase)
                 study[n]={'words':w,'grammar':g,'segments':segments(t),'quiz':q}
                 stats['verses']+=1;stats['lexical']+=bool(w);stats['grammar']+=bool(g);stats['cloze']+=bool(q)
                 for pair in w+g:assert pair[1] in t

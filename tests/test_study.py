@@ -68,6 +68,9 @@ class Study(unittest.TestCase):
         self.assertEqual(q['options'].count(q['answer']),1)
         self.assertIn('_____',q['prompt'])
         self.assertIsNone(cloze('and the that.', ['and','that','the'],'short'))
+        family = 'Abraham became the father of Isaac. Isaac became the father of Jacob.'
+        self.assertIsNone(cloze(family, ['abraham', 'isaac', 'jacob', 'became', 'appointed'],
+                                'MAT:1:2', ['became the father of'], ['became the father of', 'gave thanks']))
         q=cloze('They cast lots.', ['cast','lots','found'],'phrase',['cast lots'],['cast lots','gave thanks','took care'])
         self.assertEqual(q['answer'],'cast lots')
         self.assertEqual(len(set(x.casefold() for x in q['options'])),len(q['options']))

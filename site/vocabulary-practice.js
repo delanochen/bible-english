@@ -62,5 +62,22 @@ const VocabularyPractice = (() => {
     return {step, reviewed: now, due: now + (correct ? intervals[step] : 300000)};
   }
 
-  return {normalize, deck, grade};
+  function startRound(cards, mode) {
+    return {cards: cards.map(card => ({...card, retry:false})), mode, total:cards.length,
+      index:0, correct:0, corrected:0, remaining:0, feedback:null, preview:mode === 'new'};
+  }
+
+  function attempt(round, correct) {
+    const card = round.cards[round.index];
+    if (card.retry) {
+      if (correct) round.corrected++;
+      else round.remaining++;
+    } else if (correct) {
+      round.correct++;
+    } else {
+      round.cards.splice(round.index + 3, 0, {...card, retry:true});
+    }
+  }
+
+  return {normalize, deck, grade, startRound, attempt};
 })();

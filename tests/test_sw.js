@@ -16,7 +16,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
  const versioned=await request('/vocab.js?v=1.13.4');assert(versioned.ok);offline=true;assert.equal((await request('/vocab.js?v=1.13.4')).value,versioned.value);assert.equal(await request('/vocab.js?private=1'),null);assert.equal(await request('/api/me?v=1.13.4'),null);
  offline=false;const voice=await request('/voice.js?v=1.13.4');assert(voice.ok);offline=true;assert.equal((await request('/voice.js?v=1.13.4')).value,voice.value);assert.equal(await request('/voice.js?private=1'),null);
  const sw=fs.readFileSync(path.join(__dirname,'../site/sw.js'),'utf8');
- assert(sw.includes("const CACHE='bible-english-public-v1.14.0'"));
+ assert(sw.includes("const CACHE='bible-english-public-v1.14.2'"));
  assert(sw.includes("'/voice.js?v=1.13.4'"));
  assert(!sw.includes('1.13.3'));
  for(const page of ['index.html','bible.html','learning.html']){
